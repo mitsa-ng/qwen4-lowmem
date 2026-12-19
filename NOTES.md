@@ -117,3 +117,6 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - 打包要點：llama-server 的 rpath 改 @executable_path，Homebrew 的 libssl/libcrypto 一起帶；Python 用 uv 的 standalone；node 用官方 v25.9.0（Homebrew 的 node 依賴十幾個 dylib）；dsh 外掛註冊是三個絕對路徑 symlink，由 dsh.sh 每次重建。
 - 踩到的事：重建時刪掉了使用者正在跑的舊版 App，他們的模型服務在 23:28 被停掉（時間點和我啟動新版相同）。XProtect 首次啟動掃 4 到 5 分鐘。WKWebView 視窗在背景時不跑 requestAnimationFrame，背景截圖看起來像聊天沒更新，拉到前景就正常。
 - 「最快」模式在 VM 佔 14 GB 時 swap 11.9 GiB、1.7 到 5.2 tok/s，所以加了「模式」選單；目前留在省記憶體（mode=light）。
+
+## 清理（2026-12-20）
+- 刪除 models/q8（37 GiB 半成品）、models/iq4（19 GiB）、app/tauri/target、app/cache、dev-tok、models/aria.log、已上傳的模型分塊。空間 109 → 183 GiB。

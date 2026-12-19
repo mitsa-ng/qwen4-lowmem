@@ -311,7 +311,6 @@ cd 你的專案 && dsh headless --permission-mode workspace-write --approval-pol
 - 換配置（第二輪）：
   - 最快，全放 GPU：`LLAMA_FLAGS='--cache-ram 1024' ./start.sh`
   - 硬上限，稠密層放 GPU 加 N MiB 專家快取：`LLAMA_MOE_CACHE_DIRECT_IO=1 LLAMA_FLAGS='-ngl 99 -cmoe --moe-cache-mib 2048 -ctk q8_0 -ctv q8_0 --cache-ram 1024' ./start.sh`
-  - 換權重檔：前面加 `MODEL=models/iq4/Swift-Qwen4-35B-A3B-IQ4_XS-00001-of-00002.gguf NGRAM=`（先關掉其他吃記憶體的程式）
 - 第二輪的量測：`ladder/ladder.py`（階梯）、`ladder/steady.sh 標籤 '旗標'`（穩態速度）、`ladder/ppl.sh 標籤 批次 旗標`（perplexity）、`ladder/replay.py ladder/out/code.trace`（重放）、`ladder/census.py 檔案`（位元組帳）。
 - 重跑量測：`./measure.sh 標籤 [llama-server 旗標]`。
 - 重跑實測：`cd eval && python3 run_agentic.py 標籤`、`python3 run_single.py http://127.0.0.1:8092 swift-qwen4 graded/out.jsonl`。
@@ -322,7 +321,7 @@ cd 你的專案 && dsh headless --permission-mode workspace-write --approval-pol
 第二輪：
 
 - 4-bit 檔沒有跑能力題組。它在這台機器目前的使用狀態下會把系統拖進 swap，我只量了 perplexity。
-- 8-bit 檔（Q8_0）下載到一半時被中斷（主檔 18／35 GiB、n-gram 表 18／20 GiB），之後沒有續傳，因為影片的方向是 4-bit 全放 GPU。半成品留在 `models/q8/`，佔 37 GiB，可以續傳也可以刪。
+- 8-bit 檔（Q8_0）下載到一半時被中斷（主檔 18／35 GiB、n-gram 表 18／20 GiB），之後沒有續傳，因為影片的方向是 4-bit 全放 GPU。半成品 37 GiB 已在 2026-12-20 刪除。
 - 純 CPU 配置在「page cache 被限制住」時會多慢，沒有量。macOS 沒有對單一行程限制 page cache 的方法，我沒有用佔住記憶體的方式去模擬。
 - 8 GiB 快取比 4 GiB 慢的原因、未命中時速度掉到 6 tok/s 上下的原因，都沒有做 profile。
 - 階梯的每個配置最多兩份樣本，量測期間背景有下載在跑（約 5 MiB/s）。這台是無風扇的 MacBook Air，長時間量測可能受溫度影響；我用相反順序重跑過四個配置，沒有看到一致的方向性偏差。
@@ -341,7 +340,7 @@ cd 你的專案 && dsh headless --permission-mode workspace-write --approval-pol
 - 第一次安裝 billion-context 時，npm 往上找到 `/Users/mac/package.json`，把套件裝進了家目錄。我已用 `npm uninstall` 移除，`package.json` 回到只有 `performative-ui`。
 - 你原本的 `~/.dsh`、`bili`（Bilibili CLI）、Homebrew 的 llama.cpp 都沒有改動。
 - Hugging Face 的下載只用了公開檔案，沒有帶任何帳號資訊。
-- 第二輪新增在專案資料夾內的東西：`ref-kimi-k3-in-c/`（唯讀參考）、`models/iq4/`（4-bit 主檔 19.1 GiB）、`models/q8/`（8-bit 半成品 37 GiB）、`ladder/`。
+- 第二輪新增在專案資料夾內的東西：`ref-kimi-k3-in-c/`（唯讀參考）、`ladder/`。4-bit 主檔（19.1 GiB）和 8-bit 半成品（37 GiB）用不到，已在 2026-12-20 刪除。
 - 第二輪用 `msync(MS_INVALIDATE)` 把模型檔踢出系統的 page cache，只影響這兩個模型檔的快取，不影響其他檔案。
 - 4-bit 檔那次量測讓系統 swap 用到 12.6 GiB，持續約 10 分鐘後我停掉。期間你的其他程式應該明顯變慢。
 - 影片的字幕和說明用 `yt-dlp` 抓取，沒有登入任何帳號。
