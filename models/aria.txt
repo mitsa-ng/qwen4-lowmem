@@ -1,0 +1,4 @@
+https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF/resolve/main/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf
+  out=Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf
+https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF/resolve/main/engram/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file
+  out=Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file

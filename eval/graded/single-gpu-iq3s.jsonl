@@ -1,0 +1,14 @@
+{"id": "trace-01", "ok": true, "got": "14", "want": "14", "seconds": 24.6, "completion_tokens": 239, "reasoning_tokens": 80}
+{"id": "trace-02", "ok": true, "got": "24 [2, 2, 2]", "want": "24 [2, 2, 2]", "seconds": 44.8, "completion_tokens": 508, "reasoning_tokens": 265}
+{"id": "trace-03", "ok": true, "got": "1 13 4", "want": "1 13 4", "seconds": 30.8, "completion_tokens": 352, "reasoning_tokens": 132}
+{"id": "trace-04", "ok": true, "got": "[1, 6, 14, 24, 'stop']", "want": "[1, 6, 14, 24, 'stop']", "seconds": 58.2, "completion_tokens": 693, "reasoning_tokens": 323}
+{"id": "math-05", "ok": true, "got": "203796", "want": "203796", "seconds": 77.4, "completion_tokens": 874, "reasoning_tokens": 591}
+{"id": "math-06", "ok": true, "got": "649", "want": "649", "seconds": 73.7, "completion_tokens": 854, "reasoning_tokens": 434}
+{"id": "math-07", "ok": true, "got": "1234", "want": "1234", "seconds": 40.7, "completion_tokens": 474, "reasoning_tokens": 250}
+{"id": "math-08", "ok": false, "got": "331", "want": "256", "seconds": 750.2, "completion_tokens": 9567, "reasoning_tokens": 9000}
+{"id": "math-09", "ok": true, "got": "27462", "want": "27462", "seconds": 194.5, "completion_tokens": 2604, "reasoning_tokens": 2061}
+{"id": "logic-10", "ok": false, "got": "CDEAB", "want": "CDAEB", "seconds": 51.6, "completion_tokens": 746, "reasoning_tokens": 512}
+{"id": "logic-11", "ok": true, "got": "6,13,21", "want": "6,13,21", "seconds": 62.8, "completion_tokens": 931, "reasoning_tokens": 647}
+{"id": "algo-12", "ok": true, "got": "9", "want": "9", "seconds": 83.7, "completion_tokens": 1289, "reasoning_tokens": 682}
+{"id": "algo-13", "ok": true, "got": "4", "want": "4", "seconds": 70.2, "completion_tokens": 1175, "reasoning_tokens": 812}
+{"id": "math-14", "ok": true, "got": "320", "want": "320", "seconds": 47.8, "completion_tokens": 807, "reasoning_tokens": 349}

@@ -1,0 +1,11 @@
+t GET /b 200 1
+t GET /a 200 2
+t GET /c/7 500 3
+t GET /c/8?z=1 200 4
+t GET /d 200 5
+t GET /d 200 5.004
+bad
+
+
+t GET /a 2x0 1
+t GET /a 200 1 extra

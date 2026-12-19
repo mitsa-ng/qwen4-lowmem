@@ -1,0 +1,1 @@
+ready: basalt http://127.0.0.1:8092 (OpenAI /v1, Anthropic /v1/messages) on llama.cpp http://127.0.0.1:8091

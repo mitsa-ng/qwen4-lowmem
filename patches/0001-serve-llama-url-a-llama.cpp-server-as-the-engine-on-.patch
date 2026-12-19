@@ -1,0 +1,336 @@
+From 180227479c7b72585d1a3b2115c2258d7d087cd3 Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Sat, 19 Dec 2026 03:41:24 +0800
+Subject: [PATCH 1/2] serve: --llama-url, a llama.cpp server as the engine on
+ Apple Silicon
+
+The CUDA engine does not build on macOS. --llama-url rides the mock engine's
+wiring (tokenizer directory, no pack, no GPU plan) and sends token ids to a
+running llama-server's /completion.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ data/flags.toml                              |  3 +
+ docs/configuration/basalt_config.schema.json |  1 +
+ docs/configuration/index.md                  |  1 +
+ docs/macos.md                                | 23 +++++
+ include/basalt/model/flag_table.inc          |  2 +-
+ serve/config.py                              |  1 +
+ serve/engine/llama.py                        | 91 ++++++++++++++++++++
+ serve/server.py                              |  8 +-
+ serve/tests/test_llama_engine.py             | 74 ++++++++++++++++
+ serve/tests/test_startup.py                  |  2 +-
+ 10 files changed, 203 insertions(+), 3 deletions(-)
+ create mode 100644 docs/macos.md
+ create mode 100644 serve/engine/llama.py
+ create mode 100644 serve/tests/test_llama_engine.py
+
+diff --git a/data/flags.toml b/data/flags.toml
+index 5c51aa4..d69c9cb 100644
+--- a/data/flags.toml
++++ b/data/flags.toml
+@@ -454,6 +454,9 @@ list-flags.doc = {binary = "engine", default = "", text = "Print the flags this
+ mock-engine.flag = {action = "switch"}
+ mock-engine.help = "run a scripted engine instead of the model, for clients and tests (no --model needed)"
+ mock-engine.doc = {type = "switch", default = "off", text = "Run a scripted engine instead of a model, for clients and tests; `model` is not needed."}
++llama-url.flag = {default = ""}
++llama-url.help = "use a running llama.cpp server (http://HOST:PORT) as the engine, for machines the CUDA engine does not run on; needs --tokenizer"
++llama-url.doc = {type = "URL", default = "none", text = "Use a running llama.cpp server as the engine instead of the CUDA one (Apple Silicon); `tokenizer` names the model's tokenizer directory. [macOS](../macos.md)"}
+ model.flag = {scope = "model-entry", path = true}
+ model.help = "the .basalt model file: the engine, tokenizer, sampling and vision come from it"
+ model.doc = {type = "path", default = "required", text = "The `.basalt` file: weights, tokenizer, chat template, drafter, vision projector and default sampling."}
+diff --git a/docs/configuration/basalt_config.schema.json b/docs/configuration/basalt_config.schema.json
+index 31940ab..d17d0a9 100644
+--- a/docs/configuration/basalt_config.schema.json
++++ b/docs/configuration/basalt_config.schema.json
+@@ -13,6 +13,7 @@
+    "additionalProperties": false,
+    "properties": {
+     "mock-engine": {"type": "boolean", "description": "Run a scripted engine instead of a model, for clients and tests; `model` is not needed."},
++    "llama-url": {"type": ["string", "number"], "description": "Use a running llama.cpp server as the engine instead of the CUDA one (Apple Silicon); `tokenizer` names the model's tokenizer directory. [macOS](../macos.md)"},
+     "pool-spread": {"type": "boolean", "description": "In request pools, route requests without a session ID by load first, with prompt-prefix matching as the tie-break."},
+     "image-url-host": {"anyOf": [{"type": ["string", "number"]}, {"type": "array", "items": {"type": ["string", "number"]}}], "description": "Allow `http(s)` image URLs on this host from other machines. [image sources](image-sources.md)"},
+     "image-dir": {"anyOf": [{"type": ["string", "number"]}, {"type": "array", "items": {"type": ["string", "number"]}}], "description": "Allow image files under this directory from other machines. [image sources](image-sources.md)"},
+diff --git a/docs/configuration/index.md b/docs/configuration/index.md
+index ee50fc7..d05576d 100644
+--- a/docs/configuration/index.md
++++ b/docs/configuration/index.md
+@@ -115,6 +115,7 @@ Command line `--name`; the Where column says which config block takes it.
+ | `cost-in`, `cost-out` | server | USD per million tokens, at least 0 | `0` | Price of a million input and output tokens, for the dollar figure in the totals. |
+ | `cost-cache-write`, `cost-cache-hit` | server | USD per million tokens, at least 0 | `cost-in` | Price of a million new (written) and reused (cache-hit) input tokens. A price given on the command line wins over the one saved in the totals file; `POST /api/pricing` changes them while the server runs. |
+ | `mock-engine` | server | switch | off | Run a scripted engine instead of a model, for clients and tests; `model` is not needed. |
++| `llama-url` | server | URL | none | Use a running llama.cpp server as the engine instead of the CUDA one (Apple Silicon); `tokenizer` names the model's tokenizer directory. [macOS](../macos.md) |
+ | `script` | server | string, repeatable | a short greeting | The mock engine's answers, in turn; the last one repeats. |
+ | `tokenizer` | server | directory | `pack/full/tokenizer` | The mock engine's tokenizer (a byte tokenizer if absent). |
+ 
+diff --git a/docs/macos.md b/docs/macos.md
+new file mode 100644
+index 0000000..b37daa4
+--- /dev/null
++++ b/docs/macos.md
+@@ -0,0 +1,23 @@
++# macOS (Apple Silicon)
++
++The CUDA engine does not build on macOS: its kernels are written for Blackwell and there is no Metal port. What runs
++here is the Python server with a llama.cpp server as its engine (`--llama-url`). The server renders the prompt with the
++model's own chat encoder, parses the reply by token id and serves the OpenAI and Anthropic APIs; llama.cpp continues
++the token ids on Metal.
++
++```sh
++uv sync
++python tools/tokenizer.py --gguf MODEL.gguf --out tok          # writes tok/tokenizer/
++llama-server -m MODEL.gguf --ple NGRAM.gguf_file -ngl 99 -c 65536 -np 1 --port 8091
++.venv/bin/python -m serve.server --llama-url http://127.0.0.1:8091 --tokenizer tok/tokenizer --alias qwen4 --port 8092
++```
++
++A Qwen4 GGUF needs a llama.cpp build with Qwen4 support, and its n-gram table as `--ple` when the table is a separate
++file. `.basalt` packs are not read on this path.
++
++## Limits
++
++- No `.basalt` pack, no drafter selection, no expert tiers, no KV formats: memory and speed are llama.cpp's.
++- No images or video, no grammar (a `strict` schema is not enforced), no `logit_bias`, no `logprobs`.
++- One request at a time (`-np 1`); the server's batch slots are not used.
++- `basalt doctor` and `bin/basalt serve` are not built; start the server with `python -m serve.server`.
+diff --git a/include/basalt/model/flag_table.inc b/include/basalt/model/flag_table.inc
+index 8476203..8849d24 100644
+--- a/include/basalt/model/flag_table.inc
++++ b/include/basalt/model/flag_table.inc
+@@ -1,5 +1,5 @@
+ // Written by tools/flags/gen.py from data/flags.toml: edit the table and run it again.
+-// table sha256 6387bfa3a0ead67f7794e344e5fb75a01fd78b2e78bed4dcefbecf36e072e454
++// table sha256 d08c8035f609e6971639c68e05b35350514003cfed5a2905020848b60b22d8c1
+ // models sha256 ddf978cf5d9b0b167416fe91f83a875e193b79a6912acdb76b4f195db56ed846
+ //
+ // BASALT_FLAG(id, name, kind, common, eq, models, min_models, min, choices, error, area)
+diff --git a/serve/config.py b/serve/config.py
+index e5e4593..4203834 100644
+--- a/serve/config.py
++++ b/serve/config.py
+@@ -401,6 +401,7 @@ def parse_settings(ap: argparse.ArgumentParser, cli: list[str], server_argv=(),
+         (cli_words if a_cli.max_running else file_words).extend(["--max-running", str(a.max_running)])
+     if a.kv_pool != "on":   # a floor of KV held from start (full: every slot's whole context)
+         (cli_words if a_cli.kv_pool != "on" else file_words).extend(["--kv-pool", a.kv_pool])
++    a.mock_engine = a.mock_engine or bool(a.llama_url)   # --llama-url rides the mock engine's wiring: no pack, no GPU plan
+     return a, file_argv + cli, file_words, cli_words
+ 
+ 
+diff --git a/serve/engine/llama.py b/serve/engine/llama.py
+new file mode 100644
+index 0000000..7e7779b
+--- /dev/null
++++ b/serve/engine/llama.py
+@@ -0,0 +1,91 @@
++"""LlamaEngine: a running llama.cpp server as the engine, for machines the CUDA engine does not build on (Apple
++Silicon). The server still renders prompts and parses replies itself; llama.cpp only continues token ids."""
++from __future__ import annotations
++
++import http.client
++import json
++import time
++from urllib.parse import urlsplit
++
++from serve.engine.errors import EngineDied
++from serve.prompt import PromptText
++
++# request field -> llama-server's /completion field
++# shortcut: grammar, logit_bias, logprobs and the koboldcpp samplers are not forwarded; map them when a client needs one.
++FIELDS = {"temperature": "temperature", "top_p": "top_p", "top_k": "top_k", "min_p": "min_p",
++          "repetition_penalty": "repeat_penalty", "frequency_penalty": "frequency_penalty",
++          "presence_penalty": "presence_penalty", "penalty_last_n": "repeat_last_n", "seed": "seed"}
++
++
++class LlamaEngine:
++    def __init__(self, url: str):
++        u = urlsplit(url)
++        if u.scheme != "http" or not u.hostname:
++            raise ValueError(f"--llama-url {url!r}: give http://HOST:PORT of a running llama-server")
++        self.host, self.port = u.hostname, u.port or 8080
++        try:
++            props = self._get("/props")
++        except OSError as e:
++            raise ValueError(f"--llama-url {url}: no llama-server answers there ({e})") from None
++        self.max_context = int(props["default_generation_settings"]["n_ctx"])
++        self.model_path = props.get("model_path")
++
++    def _get(self, path: str) -> dict:
++        conn = http.client.HTTPConnection(self.host, self.port, timeout=10)
++        try:
++            conn.request("GET", path)
++            return json.loads(conn.getresponse().read())
++        finally:
++            conn.close()
++
++    def alive(self) -> bool:
++        try:
++            return self._get("/health").get("status") == "ok"
++        except (OSError, ValueError):
++            return False
++
++    def generate(self, ids, max_new, sampling, cancel, embeddings=None, session=None, stamps=None, **_):
++        """Yield token ids, and None while llama.cpp reads the prompt. Closing the connection is the cancel:
++        llama-server drops a task whose client left."""
++        if embeddings:
++            raise ValueError("images are not wired through --llama-url")
++        if isinstance(ids, PromptText):
++            ids = ids.ids()
++        # an absent temperature is greedy here, as on the CUDA engine
++        body = {"prompt": list(ids), "n_predict": int(max_new), "stream": True, "return_tokens": True,
++                "return_progress": True, "cache_prompt": True, "temperature": 0.0}
++        body.update({FIELDS[k]: v for k, v in (sampling or {}).items() if k in FIELDS and v is not None})
++        conn = http.client.HTTPConnection(self.host, self.port)
++        try:
++            try:
++                conn.request("POST", "/completion", json.dumps(body), {"Content-Type": "application/json"})
++                resp = conn.getresponse()
++            except OSError as e:
++                raise EngineDied(f"llama-server at {self.host}:{self.port} is unavailable ({e})") from None
++            if resp.status != 200:
++                raise ValueError(f"llama-server refused the request: {resp.read().decode('utf-8', 'replace')[:400]}")
++            if stamps is not None:
++                stamps.setdefault("admitted", time.time())
++            held = ()
++            for raw in resp:
++                if cancel.is_set():
++                    return
++                if not raw.startswith(b"data: "):
++                    continue
++                d = json.loads(raw[6:])
++                if "prompt_progress" in d:              # its `tokens` is a placeholder [0], not output
++                    yield None
++                    continue
++                if d.get("stop"):
++                    t = d.get("timings") or {}
++                    self.last = {"generated": int(d.get("tokens_predicted") or 0),
++                                 "prompt_tokens": len(ids), "reused": int(t.get("cache_n") or 0),
++                                 "prompt_ms": float(t.get("prompt_ms") or 0.0),
++                                 "decode_ms": float(t.get("predicted_ms") or 0.0),
++                                 "finish": "length" if d.get("stop_type") == "limit" else "stop"}
++                # one chunk late: the consumer leaves at the end-of-turn token, and `last` must be set by then
++                yield from held
++                held = d.get("tokens") or ()
++            yield from held
++        finally:
++            conn.close()
+diff --git a/serve/server.py b/serve/server.py
+index c438243..d8c424a 100644
+--- a/serve/server.py
++++ b/serve/server.py
+@@ -505,6 +505,12 @@ def build_model(a, cfg: dict, logs, multi: bool, known) -> Service:
+             ProcessEngine.stderr_sink = lambda line: logs.add("eng", line)
+         if isinstance(vision, EngineVision):
+             vision.attach(engine)
++    elif a.llama_url:
++        from serve.engine.llama import LlamaEngine
++        try:
++            engine, vision, sampling_defaults = LlamaEngine(a.llama_url), None, dict(a.sampling_launch)
++        except ValueError as e:
++            raise ModelError(str(e)) from None
+     else:
+         engine, vision, sampling_defaults = MockEngine(tok, a.script or [
+             "Thinking about it.</think>\n\nHello from the mock engine."], batch=a.max_running or 0), None, dict(a.sampling_launch)
+@@ -518,7 +524,7 @@ def build_model(a, cfg: dict, logs, multi: bool, known) -> Service:
+     svc = Service(engine, tok, Lazy(lambda: dialect.template(template)),
+                   model_name=cfg.get("model_name", "basalt"), vision=vision,
+                   sampling_defaults=sampling_defaults, fit_max_tokens=a.fit_max_tokens, grammar=a.grammar,
+-                  grammar_engine=bool(a.mock_engine or has_grammar), dialect=dialect,
++                  grammar_engine=bool(a.mock_engine and not a.llama_url or has_grammar), dialect=dialect,
+                   video_max_tokens=a.video_max_tokens or dialect.video_max_tokens or VIDEO_MAX_TOKENS,
+                   more_samplers=more_samplers, gbnf_grammar=gbnf_grammar)
+     svc.logs = logs
+diff --git a/serve/tests/test_llama_engine.py b/serve/tests/test_llama_engine.py
+new file mode 100644
+index 0000000..da28582
+--- /dev/null
++++ b/serve/tests/test_llama_engine.py
+@@ -0,0 +1,74 @@
++"""LlamaEngine against a stub llama-server: what it yields from the stream, and what it sends."""
++import json
++import threading
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++
++import pytest
++
++from serve.engine.llama import LlamaEngine
++
++STREAM = [{"tokens": [0], "prompt_progress": {"total": 3, "processed": 3}},     # a placeholder token, not output
++          {"tokens": [11]}, {"tokens": [12, 13]},
++          {"tokens": [], "stop": True, "stop_type": "limit", "tokens_predicted": 3,
++           "timings": {"cache_n": 2, "prompt_ms": 5.0, "predicted_ms": 7.0}}]
++
++
++@pytest.fixture
++def stub():
++    seen = []
++
++    class Handler(BaseHTTPRequestHandler):
++        def log_message(self, *a):
++            pass
++
++        def do_GET(self):
++            body = json.dumps({"default_generation_settings": {"n_ctx": 4096}, "status": "ok"}).encode()
++            self.send_response(200)
++            self.send_header("Content-Length", str(len(body)))
++            self.end_headers()
++            self.wfile.write(body)
++
++        def do_POST(self):
++            seen.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
++            self.send_response(200)
++            self.end_headers()
++            for chunk in STREAM:
++                self.wfile.write(b"data: " + json.dumps(chunk).encode() + b"\n\n")
++
++    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
++    threading.Thread(target=srv.serve_forever, daemon=True).start()
++    yield f"http://127.0.0.1:{srv.server_port}", seen
++    srv.shutdown()
++
++
++def test_stream_and_request(stub):
++    url, seen = stub
++    engine = LlamaEngine(url)
++    assert engine.max_context == 4096
++    gen = engine.generate([1, 2, 3], 3, {"temperature": 0.7, "repetition_penalty": 1.1, "top_k": None},
++                          threading.Event())
++    out = [next(gen), next(gen), next(gen)]
++    assert engine.last["finish"] == "length"           # set before the last tokens: a consumer may leave at them
++    out += list(gen)
++    assert out == [None, 11, 12, 13]                   # the progress chunk is a heartbeat, its token 0 is dropped
++    assert engine.last == {"generated": 3, "prompt_tokens": 3, "reused": 2, "prompt_ms": 5.0, "decode_ms": 7.0,
++                           "finish": "length"}
++    body = seen[0]
++    assert body["prompt"] == [1, 2, 3] and body["n_predict"] == 3
++    assert body["temperature"] == 0.7 and body["repeat_penalty"] == 1.1 and "top_k" not in body
++
++
++def test_greedy_without_temperature_and_cancel(stub):
++    url, seen = stub
++    engine = LlamaEngine(url)
++    cancel = threading.Event()
++    gen = engine.generate([1], 8, {}, cancel)
++    assert next(gen) is None
++    cancel.set()
++    assert list(gen) == []
++    assert seen[0]["temperature"] == 0.0
++
++
++def test_no_server():
++    with pytest.raises(ValueError, match="no llama-server"):
++        LlamaEngine("http://127.0.0.1:9")
+diff --git a/serve/tests/test_startup.py b/serve/tests/test_startup.py
+index 4a82bd5..0d46ce4 100644
+--- a/serve/tests/test_startup.py
++++ b/serve/tests/test_startup.py
+@@ -241,7 +241,7 @@ class BackgroundChecks(unittest.TestCase):
+ 
+     def a(self, **kw):
+         base = dict(gpu=None, gpu_mode=None, gpu_share=None, mock_engine=False, model="/m/x.basalt", engine_bin="/e/basalt",
+-                    config="c.json", vision="off", alias="X", skipped=[], grammar=True, debug=False)
++                    config="c.json", vision="off", alias="X", skipped=[], grammar=True, debug=False, llama_url="")
+         return mock.Mock(**{**base, **kw})
+ 
+     def test_a_failed_engine_plan_is_a_model_error_not_an_exit(self):
+-- 
+2.54.0 (Apple Git-157)
+

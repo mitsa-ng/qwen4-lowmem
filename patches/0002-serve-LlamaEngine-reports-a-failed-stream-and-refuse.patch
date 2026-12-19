@@ -1,0 +1,151 @@
+From 5ac4e357854938e36d7a9b5045c1125100ae3ce0 Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Sat, 19 Dec 2026 04:11:22 +0800
+Subject: [PATCH 2/2] serve: LlamaEngine reports a failed stream, and refuses
+ what it cannot apply
+
+An error chunk or a stream cut short was read as a reply that reached its
+cap. A missing tokenizer directory fell back to the byte tokenizer. alive()
+sent an unhealthy llama-server down the restart path, which this engine
+does not have.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ docs/macos.md                    |  4 +++-
+ serve/engine/llama.py            | 15 ++++++++-------
+ serve/server.py                  |  4 ++++
+ serve/tests/test_llama_engine.py | 16 +++++++++++++++-
+ 4 files changed, 30 insertions(+), 9 deletions(-)
+
+diff --git a/docs/macos.md b/docs/macos.md
+index b37daa4..fcf8f89 100644
+--- a/docs/macos.md
++++ b/docs/macos.md
+@@ -18,6 +18,8 @@ file. `.basalt` packs are not read on this path.
+ ## Limits
+ 
+ - No `.basalt` pack, no drafter selection, no expert tiers, no KV formats: memory and speed are llama.cpp's.
+-- No images or video, no grammar (a `strict` schema is not enforced), no `logit_bias`, no `logprobs`.
++- No images or video, and no grammar: a `strict` schema or a JSON response format is accepted and not enforced.
++- `logit_bias` and the `--more-samplers` fields are refused; `logprobs` comes back empty.
++- A cancelled request stops at llama.cpp's next prompt batch, not at once.
+ - One request at a time (`-np 1`); the server's batch slots are not used.
+ - `basalt doctor` and `bin/basalt serve` are not built; start the server with `python -m serve.server`.
+diff --git a/serve/engine/llama.py b/serve/engine/llama.py
+index 7e7779b..ee33234 100644
+--- a/serve/engine/llama.py
++++ b/serve/engine/llama.py
+@@ -29,6 +29,7 @@ class LlamaEngine:
+             raise ValueError(f"--llama-url {url}: no llama-server answers there ({e})") from None
+         self.max_context = int(props["default_generation_settings"]["n_ctx"])
+         self.model_path = props.get("model_path")
++        self.info = {"context": self.max_context}       # a started engine with no logit_bias: a bias request is refused
+ 
+     def _get(self, path: str) -> dict:
+         conn = http.client.HTTPConnection(self.host, self.port, timeout=10)
+@@ -38,15 +39,10 @@ class LlamaEngine:
+         finally:
+             conn.close()
+ 
+-    def alive(self) -> bool:
+-        try:
+-            return self._get("/health").get("status") == "ok"
+-        except (OSError, ValueError):
+-            return False
+-
+     def generate(self, ids, max_new, sampling, cancel, embeddings=None, session=None, stamps=None, **_):
+         """Yield token ids, and None while llama.cpp reads the prompt. Closing the connection is the cancel:
+         llama-server drops a task whose client left."""
++        # shortcut: cancel is seen only when a chunk arrives, so it waits out one prompt batch; add a read timeout if that hurts.
+         if embeddings:
+             raise ValueError("images are not wired through --llama-url")
+         if isinstance(ids, PromptText):
+@@ -66,17 +62,20 @@ class LlamaEngine:
+                 raise ValueError(f"llama-server refused the request: {resp.read().decode('utf-8', 'replace')[:400]}")
+             if stamps is not None:
+                 stamps.setdefault("admitted", time.time())
+-            held = ()
++            held, ended = (), False
+             for raw in resp:
+                 if cancel.is_set():
+                     return
+                 if not raw.startswith(b"data: "):
+                     continue
+                 d = json.loads(raw[6:])
++                if "error" in d:                        # llama-server reports a failed task inside the 200 stream
++                    raise ValueError(f"llama-server: {d['error'].get('message', d['error'])}")
+                 if "prompt_progress" in d:              # its `tokens` is a placeholder [0], not output
+                     yield None
+                     continue
+                 if d.get("stop"):
++                    ended = True
+                     t = d.get("timings") or {}
+                     self.last = {"generated": int(d.get("tokens_predicted") or 0),
+                                  "prompt_tokens": len(ids), "reused": int(t.get("cache_n") or 0),
+@@ -87,5 +86,7 @@ class LlamaEngine:
+                 yield from held
+                 held = d.get("tokens") or ()
+             yield from held
++            if not ended:                               # a crash must not read as a reply that reached its cap
++                raise EngineDied("llama-server closed the stream before the reply ended")
+         finally:
+             conn.close()
+diff --git a/serve/server.py b/serve/server.py
+index d8c424a..bba072f 100644
+--- a/serve/server.py
++++ b/serve/server.py
+@@ -507,6 +507,10 @@ def build_model(a, cfg: dict, logs, multi: bool, known) -> Service:
+             vision.attach(engine)
+     elif a.llama_url:
+         from serve.engine.llama import LlamaEngine
++        if "vocab.json" not in files:                   # the byte tokenizer is the mock engine's, never a model's
++            raise ModelError(f"--llama-url needs the model's tokenizer: {a.tokenizer}/vocab.json is missing "
++                             "(tools/tokenizer.py --gguf MODEL.gguf --out DIR writes DIR/tokenizer)")
++        more_samplers = False                           # LlamaEngine forwards none of them
+         try:
+             engine, vision, sampling_defaults = LlamaEngine(a.llama_url), None, dict(a.sampling_launch)
+         except ValueError as e:
+diff --git a/serve/tests/test_llama_engine.py b/serve/tests/test_llama_engine.py
+index da28582..e99ce05 100644
+--- a/serve/tests/test_llama_engine.py
++++ b/serve/tests/test_llama_engine.py
+@@ -12,6 +12,10 @@ STREAM = [{"tokens": [0], "prompt_progress": {"total": 3, "processed": 3}},
+           {"tokens": [], "stop": True, "stop_type": "limit", "tokens_predicted": 3,
+            "timings": {"cache_n": 2, "prompt_ms": 5.0, "predicted_ms": 7.0}}]
+ 
++# what the stub answers for a prompt other than the default: an error inside the stream, and a stream cut short
++STREAMS = {(66,): [{"tokens": [0], "prompt_progress": {}}, {"error": {"message": "Compute error."}}],
++           (77,): [{"tokens": [11]}, {"tokens": [12]}]}
++
+ 
+ @pytest.fixture
+ def stub():
+@@ -32,7 +36,7 @@ def stub():
+             seen.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+             self.send_response(200)
+             self.end_headers()
+-            for chunk in STREAM:
++            for chunk in STREAMS.get(tuple(seen[-1]["prompt"]), STREAM):
+                 self.wfile.write(b"data: " + json.dumps(chunk).encode() + b"\n\n")
+ 
+     srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+@@ -69,6 +73,16 @@ def test_greedy_without_temperature_and_cancel(stub):
+     assert seen[0]["temperature"] == 0.0
+ 
+ 
++def test_failed_stream_is_not_a_finished_reply(stub):
++    from serve.engine.errors import EngineDied
++    engine = LlamaEngine(stub[0])
++    with pytest.raises(ValueError, match="Compute error"):
++        list(engine.generate([66], 8, {}, threading.Event()))
++    with pytest.raises(EngineDied):
++        list(engine.generate([77], 8, {}, threading.Event()))
++    assert not hasattr(engine, "last")
++
++
+ def test_no_server():
+     with pytest.raises(ValueError, match="no llama-server"):
+         LlamaEngine("http://127.0.0.1:9")
+-- 
+2.54.0 (Apple Git-157)
+

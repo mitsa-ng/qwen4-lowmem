@@ -1,0 +1,18 @@
+Using CPython 3.13.15
+Creating virtual environment at: .venv
+Resolved 19 packages in 14ms
+Downloading pillow (4.6MiB)
+Downloading numpy (5.2MiB)
+ Downloaded pillow
+ Downloaded numpy
+Prepared 7 packages in 16.42s
+Installed 9 packages in 31ms
+ + jinja2==3.1.6
+ + markupsafe==3.0.3
+ + numpy==2.5.3
+ + pillow==12.3.0
+ + psutil==7.2.2
+ + pypdf==7.0.1
+ + pyyaml==6.0.3
+ + regex==2026.9.10
+ + tqdm==4.70.1

@@ -1,0 +1,193 @@
+dsh: reasoning:
+The task is to create jsonpatch.py. Per AGENTS.md, small single-file task → do it directly. Antislop instructions: this is a coding task, antislop is active for code... the antislop section says to read the skill file before code comment work etc. This is a pure implementation task; the core filter skill "antislop" is always loaded. But instructions say load skills before task actions. This is a coding task — `ponytail` says use on ANY coding task. Hmm, loading multiple skills adds overhead. The system reminder says "If the user names a skill, or the task clearly matches a skill's description". Ponytail claims any coding task. Antislop core always on. I'll load antislop and ponytail quickly? That's extra. Let's just load antislop (always on) and ponytail, then implement.
+
+Actually to be pragmatic: load both in one block, then write the file and test.
+
+Implementation plan:
+
+```python
+"""JSON Patch (RFC 6902) over JSON Pointer (RFC 6901)."""
+
+class PatchError(Exception): pass
+
+def _pointer_tokens(pointer):
+    if not isinstance(pointer, str): raise PatchError(...)
+    if pointer == "": return []
+    if not pointer.startswith("/"): raise PatchError
+    return [t.replace("~1","/").replace("~0","~") for t in pointer.split("/")[1:]]
+```
+
+Wait decode ~1 first then ~0: standard is replace("~1","/") then replace("~0","~"). Yes.
+
+Array index parsing: token must be "0" or digits without leading zero; "-" only for add target / move/copy destination.
+
+Navigation: need parent resolution. Write helper `_resolve(doc, tokens)` returning (parent, key) and `_get(doc, tokens)` raising PatchError if missing.
+
+For add at array: need index; "-" allowed only as target of add (and destination of move/copy). Index == len appends; > len error.
+
+Test equality: JSON equality — 1 == 1.0 True in Python; but True == 1 also True in Python. Need to distinguish bool: check isinstance both bool. Write `_json_equal(a,b)` recursive.
+
+move: from must exist; if from is proper prefix of path tokens → error; if from == path → no-op; else remove then add at destination (deepcopy value).
+
+copy: get value deepcopy, add at path.
+
+add to object member replaces if exists — dict[key] = value handles.
+
+Immutability: doc deep-copied at start (copy.deepcopy). Values inserted from patch deep-copied so result doesn't share with patch. Also test compares against patch value without mutation — fine.
+
+Note: "result must not share mutable objects with patch" — deepcopy values used in add/replace/copy/move.
+
+Also patch must be list of dicts; each op must have "op" and "path"; value required for add/replace/test/copy? copy uses "from", not value. add/replace/test require "value"; move/copy require "from".
+
+Let me write:
+
+```python
+def apply_patch(doc, patch):
+    result = copy.deepcopy(doc)
+    if not isinstance(patch, list): raise PatchError
+    for i, op in enumerate(patch):
+        if not isinstance(op, dict): raise PatchError
+        name = op.get("op"); path = op.get("path")
+        if not isinstance(name, str): raise PatchError
+        tokens = _pointer_tokens(path)  # validates path
+        if name == "add": _op_add(result, tokens, _require(op,"value"))
+        elif name == "remove": ...
+        ...
+        else: raise PatchError
+    return result
+```
+
+Careful: on error, caller's doc untouched — since we work on deepcopy, fine.
+
+Helper functions:
+
+```python
+def _resolve(root, tokens):
+    """Return (container, key) for tokens[:-1], or (None, None) if tokens empty."""
+    node = root
+    for tok in tokens[:-1]:
+        node = _step(node, tok)
+    return node, tokens[-1] if tokens else None
+
+def _step(node, tok):
+    if isinstance(node, dict):
+        if tok not in node: raise PatchError("member not found")
+        return node[tok]
+    if isinstance(node, list):
+        idx = _array_index(tok, len(node), allow_dash=False)
+        return node[idx]
+    raise PatchError("not an object or array")
+```
+
+For remove/replace: parent must exist and target must exist. For add: target need not exist (parent must exist), but for array index must be <= len.
+
+Add implementation:
+
+```python
+def _add(root, tokens, value):
+    if not tokens:
+        return value  # whole doc
+    parent, key = _resolve(root, tokens)
+    if isinstance(parent, dict):
+        parent[key] = value
+    elif isinstance(parent, list):
+        idx = _array_index(key, len(parent), allow_dash=True)
+        if idx == len(parent): parent.append(value)
+        else: parent.insert(idx, value)
+    else: raise PatchError
+```
+
+But add with empty tokens replaces whole document — need to return new root. Handle in op dispatch: if tokens empty → root = value.
+
+Move into own child: from tokens is proper prefix of path tokens → error. Check tokens_from is prefix of tokens_path and len shorter. Also note from == path no-op (allowed). Move destination "-" allowed per user (though RFC only allows "-" for add; user says also for move/copy destination — follow user spec).
+
+Remove: target exists; parent containers.
+
+Test: resolve target, compare with _json_equal.
+
+_json_equal:
+
+```python
+def _json_equal(a, b):
+    if isinstance(a, bool) or isinstance(b, bool):
+        return isinstance(a, bool) and isinstance(b, bool) and a == b
+    if isinstance(a, (int,float)) and isinstance(b,(int,float)):
+        return a == b
+    if isinstance(a, str) and isinstance(b, str): return a==b
+    if a is None and b is None: return True
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys()==b.keys() and all(_json_equal(a[k],b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a)==len(b) and all(_json_equal(x,y) for x,y in zip(a,b))
+    return False
+```
+
+Simplify: if types mismatched kinds → False.
+
+_array_index(tok, length, allow_dash): if tok == "-": if allow_dash return length else raise. Must be digits: tok.isdigit() and (tok == "0" or tok[0] != "0")... isdigit accepts unicode digits; use check `tok.isascii() and tok.isdigit()`. Also reject empty. If index > length raise for add; for step index >= length raise.
+
+Note "-" for step (navigation) → error.
+
+Write the file and a quick test script, run it.
+
+Let me write code.
+
+Also value required check: for add/replace/test, "value" in op else PatchError. For move/copy, "from" required.
+
+Move: 
+```python
+tokens_from = tokens of op["from"]
+if tokens_from == tokens_path: continue
+if len(tokens_from) < len(tokens_path) and tokens_from == tokens_path[:len(tokens_from)]: raise PatchError
+value = deepcopy(_get(root, tokens_from))
+remove root at tokens_from → need root mutation; remove returns nothing but may replace root? remove at root only possible if tokens empty — from can't be empty prefix of path unless path empty too (handled by equality). Actually from could be [] only if path [] too, caught. But from empty with path nonempty: [] is prefix of path but len 0 < len → error? "move into one of its own children (from is proper prefix of path) is an error" — [] is proper prefix of any nonempty path, so error. Hmm but semantically moving whole doc into its child is nonsense; error is right.
+```
+Then add at path with deepcopy? value already deepcopy from _get + deepcopy again fine.
+
+Implement `_remove(root, tokens)` similar to add but delete.
+
+Let me write the file now. Also load skills first per instructions. I'll load antislop and ponytail in parallel.
+dsh: reasoning:
+This is a pure backend Python task, no UI. Antislop applies to UI — not relevant here. Ponytail is active.
+
+Write jsonpatch.py. Keep it minimal but correct per spec. Include a small self-check via __main__? Ponytail says leave one runnable check. Add a small test inline under `if __name__ == "__main__"` with asserts, or a separate test file. Keep single file: add a `__main__` self-check.
+
+Implementation as planned.
+dsh: reasoning:
+Issues:
+- replace branch: I left weird dead code `if not _get(...) is None and not tokens: pass` — remove that; replace must require target to exist. Also for path "" replace: `_replace` returns value but I don't assign. Fix: replace branch should be `result = _replace(result, tokens, ...)` and _replace must raise if target missing. Let me clean: remove the dead lines, make _replace raise when not tokens? For empty tokens replace whole doc: root = value. _replace with empty tokens returns value; assign result.
+
+Also `_remove` at root tokens empty: _parent would fail on empty tokens (tokens[-1] IndexError). But remove with path "" — RFC: remove of whole document is... user spec says remove/replace need target to exist; "" is the whole doc which exists? RFC 6902 says remove with "" is not allowed? Actually RFC allows remove ""? The RFC: "The target location... MUST exist". Removing root is odd but pointer "" references whole doc. User didn't forbid; but my _parent crashes on empty tokens with IndexError. Handle: in _remove, if not tokens → can't remove root meaningfully; raise PatchError? Hmm, safer to raise PatchError("cannot remove root")? But user says remove needs target to exist — root exists. Ambiguous. Keep it simple: raise PatchError for remove at "" since you can't delete the document... Actually a test might check it. RFC 6902 doesn't explicitly forbid; many implementations error. I'll make remove at "" raise PatchError — reasonable.
+
+Also move where from is a proper prefix of path: from [] and path non-empty → error (covered by prefix check). move from == path no-op: continue.
+
+Also test op "value" missing → KeyError not PatchError. Wrap: op["value"] KeyError should be PatchError. Use a helper `_require(op, key)`. Same for "from" in move/copy. Fix with try/except or helper.
+
+Also `_equal` bool check: `a is b` for bools fine.
+
+Let me patch these.
+dsh: reasoning:
+I'm debugging a JSON pointer path issue — the first test case is failing because `/a/1/b` should resolve correctly through the array index, but something's going wrong in the replace operation. Let me trace through the logic: the deep copy of the doc looks right, the tokens parse correctly to `['a', '1', 'b']`, and the parent lookup seems fine, so I need to check what the actual output is versus what's expected. I should run the actual function to see what's happening — the assertion failure suggests the result doesn't match the expected value, so let me test it directly to understand what's going wrong.
+dsh: reasoning:
+The move from /a/0 to path /a — from is not a prefix of path, so it's a valid move: move element 0 of array a to position "a" in the object? Wait doc is {"a": [1, {"b": 2}], "c": True}. path "/a" — moving /a/0 to /a means replacing member "a" with value 1. That's actually legal per RFC! My test case is wrong, not the code. Remove that from the bad list. The proper "move into own child" case is [{"op":"move","from":"/a","path":"/a/0"}] which is already in the list.
+dsh: reasoning:
+My test case is wrong again: key 'a/b' → pointer token to reference it is 'a~1b', not 'a~0b'. '~0' decodes to '~', so '/a~0b' → 'a~b' which doesn't exist. My code is correct; fix the test: use '/a~1b'.
+
+Actually to test ~0 decoding, use key 'a~b' with pointer '/a~0b'. Fix test.
+dsh: reasoning:
+Done. Per AGENTS.md rule 2 (驗證不自驗): changes >1 file or user marked important → independent verification. This is a single file, and I ran tests. The self-check inside the module covers logic. Could delegate a fresh-context review... Rule says "改動超過一個檔案、或使用者標明重要". Single file, not marked important — self-check acceptable. But a quick independent subagent review would be stronger. The task is spec-heavy; a fresh-context reviewer against the spec is cheap. Given "lowmem" dir name maybe budget-conscious. I'll do a quick subagent verification to satisfy rule 2? It's a single file — allowed to self-verify. But the tests I wrote are my own; an independent check against the RFC spec is valuable. I'll spawn one cheap subagent to audit against the spec.
+
+Actually, weighing cost: the spec is detailed and subtle (bool equality, ~ decoding order, move prefix). A fresh-context audit is worth it. Do it.<tool_call>
+<function=subagent>
+<parameter=description>
+Audit jsonpatch.py against spec
+</parameter>
+<parameter=prompt>
+Read /Users/mac/.t3/scratch/2026-12-18-https-github-com-jesdga95-basalt-86c7a971/qwen4-lowmem/work/local/jsonpatch/jsonpatch.py and audit it against this spec. Report only real defects (wrong behavior), each with a reproducing call. Do not edit anything.
+
+Spec: apply_patch(doc, patch) implements JSON Patch (RFC 6902) over JSON Pointer (RFC 6901) for Python values from json.loads (dict, list, str, int, float, bool, None). patch is a list of op objects with "op" in add/remove/replace/move/copy/test, "path", and "value" or "from" where the RFC requires. Returns patched doc; input doc and values inside patch must not be modified; result must not share mutable objects with patch. Ops apply in order; any failure raises PatchError(Exception subclass) leaving caller's doc untouched. Pointer: "" is whole doc; tokens split on "/"; ~1 decodes to / and ~0 to ~ (decode ~1 first, then ~0); non-empty pointer not starting with / is an error. Array indexes are 0 or digits without leading zero; "-" means after last element, valid only as target of add (also move/copy destination). add at index inserts before; index==len appends; out of range is error. add to existing object member replaces it; add with path "" replaces whole document. remove/replace need target to exist. test compares JSON equality: 1==1.0 but true!=1; object member order irrelevant. move into own child (from is proper prefix of path) is error; move where from==path is no-op. Missing required member, unknown op, or patch not a list of objects is an error.
+
+Write quick python repro scripts in /tmp to test suspicious spots (e.g. bool equality in test, index validation for replace/remove destinations, move/copy semantics, deepcopy sharing). Return a verdict: PASS or a list of defects with repros.
+</parameter>
+</function>
+</tool_call>

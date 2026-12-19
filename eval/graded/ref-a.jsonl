@@ -1,0 +1,8 @@
+{"task": "01-textutil", "passed": true, "dsh_exit": "graded only", "seconds": 0, "tests": "OK"}
+{"task": "02-ttlcache", "passed": true, "dsh_exit": "graded only", "seconds": 0, "tests": "OK"}
+{"task": "03-schedule", "passed": true, "dsh_exit": "graded only", "seconds": 0, "tests": "OK"}
+{"task": "04-calc", "passed": true, "dsh_exit": "graded only", "seconds": 0, "tests": "OK"}
+{"task": "05-loganalyze", "passed": true, "dsh_exit": "graded only", "seconds": 0, "tests": "OK"}
+{"task": "06-ratelimit", "passed": true, "dsh_exit": "graded only", "seconds": 0, "tests": "OK"}
+{"task": "07-routes", "passed": true, "dsh_exit": "graded only", "seconds": 0, "tests": "OK"}
+{"task": "08-jsonpatch", "passed": true, "dsh_exit": "graded only", "seconds": 0, "tests": "OK"}

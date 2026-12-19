@@ -1,0 +1,76 @@
+dsh: reasoning:
+Let's start by checking the files. First, I'll run the tests and read the files.
+dsh: reasoning:
+There are 2 failures. Let me check the slugify failure (the first one got cut off midway). Let me run it again and check the full output.
+dsh: reasoning:
+The bugs are clear. Following the docstring: slugify should collapse consecutive separators into a single "-": `re.sub(r"[^a-z0-9]+", "-", text)`.
+
+wrap: greedy word wrap. Words are split on whitespace (use split() rather than split(" ")). Condition is `len(cur) + len(word) + (1 if cur else 0) <= width`. Long words exceeding width should be split into chunks of width and continuation should be possible. Also width < 1 → ValueError, empty string → [].
+
+Writing correct wrap:
+
+```python
+def wrap(text, width):
+    if width < 1: raise ValueError
+    lines = []
+    words = text.split()  # split on whitespace
+    for word in words:
+        # if word longer than width, split into chunks
+        while len(word) > width:
+            if cur: lines.append(cur); cur = ""
+            lines.append(word[:width]); word = word[width:]
+        ...
+```
+
+Hmm, this is getting complicated. Let me implement it carefully:
+
+```python
+def wrap(text: str, width: int) -> list[str]:
+    if width < 1:
+        raise ValueError("width must be >= 1")
+    lines: list[str] = []
+    cur = ""
+    for word in text.split():
+        # chunk words longer than width into pieces of exactly width chars
+        while len(word) > width:
+            if cur:
+                lines.append(cur)
+                cur = ""
+            lines.append(word[:width])
+            word = word[width:]
+        if not cur:
+            cur = word
+        elif len(cur) + 1 + len(word) <= width:
+            cur += " " + word
+        else:
+            lines.append(cur)
+            cur = word
+    if cur:
+        lines.append(cur)
+    return lines
+```
+
+Edge case: empty string → split() returns [] → lines = [] ✓. Word exactly width chars long: fine. Chunking when cur is empty: e.g. "abcdefgh", width 3: chunks abc, def, ghe; cur = "ghi" — per the docstring "subsequent words may continue on the line of the last chunk" — but this is the same word, so no continuation. If there are more words after, they can continue if they fit. My logic: after the chunk loop, word="ghi", cur="" → cur="ghi". Next word "xyz": len 3+1+3=7 > 3 → new line. Correct.
+
+If cur is non-empty and a long word comes in: cur gets appended as a line, then chunks. Fine.
+
+Fix slugify: `re.sub(r"[^a-z0-9]+", "-", text)`.
+
+This is a small single-file fix, so per AGENTS.md I can do it directly. Back up first? "改既有檔前先備份 (back up existing files before modifying them)" — small scratch directory, but the rule says most directories aren't git repos. It's a small fix so just do it. Backup is cheap, but the rule says always back up. Let me cp first. Actually it's a scratch workspace — the rule says always. Run cp textutil.py textutil.py.bak-20261219 quickly.
+dsh: reasoning:
+All edge cases are consistent with the docstring. Done.
+完成，測試全過。修了兩處：
+
+**結論**
+- `textutil.py` 已修，`python3 -m unittest test_textutil.py` → **OK**（2 tests）。
+
+**Bug 與修法**
+1. **`slugify`**：`re.sub(r"[^a-z0-9]", "-", ...)` 沒有收合連續分隔符，`"Hello,  World!"` 會變 `hello---world`。改成 `+`（`[^a-z0-9]+`），每段非英數字符合併成單一 `-`。
+2. **`wrap`**：三個問題——
+   - 條件 `len(cur)+len(word)+1 < width` 應為 `<=`（且空行時不加 +1）；
+   - 用 `split(" ")` 而非 `split()`，無法處理多重空白；
+   - 沒實作 docstring 的「超長單字切成恰好 width 字元的 chunk、後續字詞可續行」、`width < 1` 丟 `ValueError`、空字串回 `[]`。全部補上。
+
+**驗證**（除 unit test 外另跑 docstring 邊界案例）：`wrap("aaa bbb ccc",7)→['aaa bbb','ccc']`、空字串→`[]`、`wrap("abcdefgh xy",3)→['abc','def','gh','xy']`（超長字切塊後 `xy` 續在 chunk 行）、`width=0` 丟 `ValueError`、`slugify("Ünïcode 你好")→"u-ni-code"`（非 a-z0-9 全收合、無可用字元→`''`）。
+
+已先備份 `textutil.py.bak-20261219`。

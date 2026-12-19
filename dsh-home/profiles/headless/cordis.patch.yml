@@ -1,0 +1,23 @@
+# Local model through basalt (llama.cpp Metal backend). The key is a placeholder: basalt runs without --api-key.
+- id: llm-pi-ai
+  name: '@deepseek-ai/dsh-llm-pi-ai'
+  config:
+    providers:
+      basalt:
+        api: anthropic-messages
+        baseURL: http://127.0.0.1:8092
+        apiKeyEnv: BASALT_API_KEY
+        streamIdleTimeoutMs: 1800000
+        models:
+          - id: swift-qwen4
+            name: Swift Qwen4-35B-A3B (local)
+            contextWindow: 65536
+            maxTokens: 16384
+- id: agent-default-model
+  name: '@deepseek-ai/dsh-agent-default-model'
+  config:
+    provider: basalt
+    model: swift-qwen4
+# The title request takes llama.cpp's only slot ahead of the first real turn; a local model has none to spare.
+- id: session-title-llm
+  disabled: true

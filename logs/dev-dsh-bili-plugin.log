@@ -1,0 +1,6 @@
+dsh: reasoning:
+The user is asking me to read note.txt in the current directory and tell them the magic number. I'll read the file.
+dsh: reasoning:
+The file says "The magic number is 4127." The user is asking for just the number.
+4127
+dsh headless --approval-policy never   3.00s user 2.16s system 0% cpu 15:08.55 total

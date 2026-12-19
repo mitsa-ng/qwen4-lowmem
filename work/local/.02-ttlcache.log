@@ -1,0 +1,161 @@
+dsh: reasoning:
+This is a simple single-file task. AGENTS.md says small tasks (single file, fewer than 50 lines) can be executed directly. I just need to write cache.py. The antislop skill applies to code comments... The global instructions say that in the case of a code comment task, I should load antislop. This is a code writing task, and the antislop core filter is "always on". However, it says to read the skill file. Since it's a small task, I could load antislop too, but... the instructions say "antislop: Core filter, always on: ... SKILL.md — Read before starting." So I'll load the antislop skill.
+dsh: reasoning:
+antislop is about UI design, and this is pure Python code, so it's mostly irrelevant. Mode resolution: settings file ~/.config/antislop/settings.json — but this task is code, not UI. The antislop filter applies to UI. This is a coding task, not a UI task. According to the instructions, the antislop core filter is always on. Should I check the settings file to resolve the mode? For a pure Python class, the UI rules don't apply. I'll just write the code. No wait, per the instructions I should resolve the mode, but... it's unnecessary for a non-UI task. I'll just proceed directly with the task.
+
+Write cache.py using OrderedDict.
+
+Semantics:
+- Expiration: expired when clock() - time_set >= ttl.
+- get: mark as recently used only if not expired; expired returns the default value (should we also delete the expired entry? The spec doesn't say to delete it. Simpler: treat it as missing and return the default value. len counts valid entries — expired ones aren't counted anyway.)
+- __contains__: valid entry, doesn't change recency.
+- __len__: number of valid entries.
+- keys(): valid keys, from least to most recently used.
+- set of new key when full: first drop expired entries; if still full, evict LRU.
+- delete: True if a valid entry was deleted (delete expired ones too? "True if a valid entry was deleted" — deleting expired ones returns False; is it fine to delete them? Ambiguous. Safe bet: only delete when valid; otherwise False. But leaving expired entries around is harmless. I'll decide to delete the expired entry too and return False — hmm, does that violate "True if a valid entry was deleted"? It only specifies the return value. Deleting an expired entry is fine. Simpler: if it exists and is valid: pop, return True; otherwise return False (delete expired entries too? I'll decide not to delete expired ones — keep it simple, return False). Actually, deleting expired entries on delete is fine, but let's keep it minimal: return False for expired ones and don't touch them.
+
+Implementation:
+
+```python
+import time
+from collections import OrderedDict
+
+
+class TTLCache:
+    def __init__(self, maxsize: int, ttl: float, clock=time.monotonic):
+        if maxsize < 1:
+            raise ValueError("maxsize must be >= 1")
+        if ttl <= 0:
+            raise ValueError("ttl must be > 0")
+        self.maxsize = maxsize
+        self.ttl = ttl
+        self._clock = clock
+        self._data = OrderedDict()  # key -> (value, time_set)
+
+    def _expired(self, key):
+        value, ts = self._data[key]
+        return self._clock() - ts >= self.ttl
+
+    def set(self, key, value):
+        if key in self._data:
+            self._data.move_to_end(key)  # hmm, but if expired... spec: "setting an existing key replaces the value, restarts ttl, and makes it the most recently used" — even if expired, just replace.
+            self._data[key] = (value, self._clock())
+            return
+        if len(self._data) >= self.maxsize:
+            self._drop_expired()
+            if len(self._data) >= self.maxsize:
+                self._data.popitem(last=False)
+        self._data[key] = (value, self._clock())
+
+    def _drop_expired(self):
+        now = self._clock()
+        expired = [k for k, (_, ts) in self._data.items() if now - ts >= self.ttl]
+        for k in expired:
+            del self._data[k]
+
+    def get(self, key, default=None):
+        entry = self._data.get(key)
+        if entry is None or self._clock() - entry[1] >= self.ttl:
+            return default
+        self._data.move_to_end(key)
+        return entry[0]
+
+    def delete(self, key):
+        entry = self._data.get(key)
+        if entry is None or self._clock() - entry[1] >= self.ttl:
+            return False
+        del self._data[key]
+        return True
+
+    def __len__(self):
+        self._drop_expired()
+        return len(self._data)
+
+    def __contains__(self, key):
+        entry = self._data.get(key)
+        return entry is not None and self._clock() - entry[1] < self.ttl
+
+    def keys(self):
+        self._drop_expired()
+        return list(self._data)
+```
+
+Note: keys() from least to most recently used: the iteration order of OrderedDict is from oldest to newest, but move_to_end moves used ones to the end. The insertion order corresponds to recency. Good.
+
+One issue: "set of an existing key makes it the most recently used" — move_to_end then update; move_to_end is fine even if expired.
+
+Also, __len__ drops expired ones — that's a mutation, but since they're expired, it's fine.
+
+Comments: minimal, no boilerplate. I'll write the file and then quickly test with a fake clock.
+dsh: reasoning:
+Verify with tests using a fake clock.
+dsh: reasoning:
+Line 15: "assert 'b' not in cache and cache.get('b') is None" — wait, let me recount. Lines:
+
+1 import pytest
+2 from cache import TTLCache
+3
+4 class FakeClock:
+5     def __init__
+6     def __call__
+7     def advance
+8
+9 c = FakeClock()
+10 cache = TTLCache(2,10,c)
+11 cache.set('a',1); cache.set('b',2)
+12 assert cache.get('a')==1
+13 cache.set('c',3)
+14 assert 'b' not in cache and cache.get('b') is None
+15 assert cache.keys() == ['c','a']
+
+Hmm, line 15 is the keys assertion. After get('a'), a moves to the end. set('c') evicts LRU b. keys = ['c','a']? Order: a, b, c → after get(a): b, a; after eviction: a, c. keys() returns in order from least to most recent = ['a', 'c']. My expected value was ['c','a'], which is wrong! keys goes from least to most recent, so ['a', 'c']. My test's expected value is wrong.
+
+Wait, but in the first part: after get('a'), a is the most recent. Eviction removes LRU = b. Remaining: a, c, a is the most recent. keys = ['a','c']. Fix the test.
+
+Also, later "assert cache3.keys()[-1]=='a'" — after advancing 5, set('a') moves a to the end, so keys[-1] = 'a' ✓.
+
+And 'x' in cache: set x, y → keys ['x','y'] ✓, contains x doesn't reorder ✓.
+
+Fix line 15.
+dsh: reasoning:
+All set at t=0, and advance(10) → all expire → len==0, not 1. My test was wrong again. Let me rewrite the full test correctly.
+
+Let me re-verify: a set at t=0, b set at t=0, c set at t=0. All expire at t=10. len==0. Fix.
+
+Then continue the rest.
+
+Let me rewrite the full suite carefully.
+
+Timeline:
+- t=0: a=1, b=2. get(a) → a MRU. order: b, a.
+- set c=3: full(2)? len=2, drop expired (none), evict LRU = b. order: a, c.
+- keys == ['a','c'] ✓ (a LRU, c MRU)
+- advance to 10: all expired. get(a) → None ✓. len==0.
+- delete d: set d=4 at t=10. delete d True. delete d False. delete a (expired) False.
+- contains no reorder: cache is empty now. set x=1, y=2 at t=10. 'x' in cache. keys == ['x','y'] (x LRU, y MRU).
+- expired dropped on set when full: cache2 maxsize1 ttl5. set p=1 at t=10. advance 5 → t=15, p expired. set q=2 → drop expired p, then len=0 <1, insert q. keys ['q']. len 1.
+- set existing restarts ttl+recency: cache3 maxsize2 ttl10 at t=15. set a=1, b=2. advance5 → t=20. set a=11 → restart, a MRU. advance4 → t=24. a: set at 20, age4 <10 live. b: set at 15, age9 <10 live. get(a)==11. keys[-1]=='a' ✓.
+- validation.
+
+Let me write it.
+
+All tests pass. Let me verify one edge: `cache.get('c')` after eviction — wait, in basic test I set d which evicts a. Then advance(10), both c and d expire. Good.
+
+Note: `get` on an expired key doesn't remove it (returns default), and `len`/`keys`/`set` drop expired lazily. That's fine per spec.
+
+Done. Reply in Traditional Chinese per user preference, conclusion first.
+
+Note: the test I ran had a subtle point — in `cache.set('d',4)` after eviction of a, then advance(10) expires both. Correct.
+
+Final answer: brief.完成，`cache.py` 已建立並通過測試。
+
+**驗證結果（ALL PASS）**，用注入的假時鐘覆蓋所有行為：
+- LRU 淘汰、`get`/`set` 更新 recency
+- 过期判定 `clock() - time_set >= ttl`（邊界含等於）
+- 过期 entry 在 `len`/`keys`/`set` 時延遲清除
+- 滿容量時先丟过期、再淘汰 LRU
+- `delete` 只對 live entry 回 True
+- `in` 不改 recency 順序
+- `maxsize < 1` / `ttl <= 0` 拋 `ValueError`
+
+**設計選擇**：用 `OrderedDict` 维护顺序，过期採 lazy 清除（只在讀/列/寫時清），所有時間一律走 `self._clock`，無任何真實時鐘呼叫。

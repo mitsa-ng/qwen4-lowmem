@@ -1,0 +1,5 @@
+bili: started proxy at http://127.0.0.1:18787 (MITM domains: defaults)
+bili: proxy log: /var/folders/lb/mfjwv95s5pddcrpg16bzc9440000gn/T/bili-proxy-18787.log
+bili: no custom providers found in ~/.dsh/settings.yaml — proxying the built-in deepseek route via DEEPSEEK_BASE_URL only.
+error: --profile <name> is required
+bili dsh headless --approval-policy never   0.40s user 0.05s system 50% cpu 0.882 total

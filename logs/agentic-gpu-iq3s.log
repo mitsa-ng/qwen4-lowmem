@@ -1,0 +1,3 @@
+{'task': '04-calc', 'passed': True, 'dsh_exit': 0, 'seconds': 318, 'tests': 'OK'}
+{'task': '08-jsonpatch', 'passed': True, 'dsh_exit': 0, 'seconds': 2901, 'tests': 'OK'}
+footprint=3996MB  rss=11.60GiB  system_wired=18.43GiB  swap_used=9930.19M

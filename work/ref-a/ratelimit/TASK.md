@@ -1,0 +1,1 @@
+`ratelimit.py` implements a token bucket, and users report it lets through too many requests in some cases and too few in others. Read the class docstring, find every way the code departs from it, and fix `ratelimit.py`. `test_ratelimit.py` holds one known failing case; there are more bugs than that test shows. Do not change the public interface.

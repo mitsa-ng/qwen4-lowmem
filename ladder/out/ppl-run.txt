@@ -1,0 +1,8 @@
+cpu-b8	batch=8	PPL = 2.8861 +/- 0.12729	
+metal-cmoe-b512	batch=512	PPL = 2.8809 +/- 0.12715	
+metal-cmoe-b8	batch=8	PPL = 2.8698 +/- 0.12561	
+cache512-b8	batch=8	PPL = 2.8713 +/- 0.12601	hits = 47456, misses = 318385 (0 on the CPU), hit rate = 12.97%, uploa
+cache1024-b8	batch=8	PPL = 2.8713 +/- 0.12601	hits = 134925, misses = 230976 (0 on the CPU), hit rate = 36.87%, uplo
+cache2048-b8	batch=8	PPL = 2.8952 +/- 0.12778	hits = 247692, misses = 167102 (0 on the CPU), hit rate = 59.71%, uplo
+cache8192-b8	batch=8	PPL = 2.8714 +/- 0.12566	hits = 450290, misses = 21100 (0 on the CPU), hit rate = 95.52%, uploa
+cache2048-b512	batch=512	PPL = 2.8809 +/- 0.12715	hits = 0, misses = 517 (0 on the CPU), hit rate = 0.00%, uploaded = 62

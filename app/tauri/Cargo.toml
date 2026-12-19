@@ -1,0 +1,15 @@
+[package]
+name = "qwen4"
+version = "0.1.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+# custom-protocol: serve dist/ from the binary; the tauri CLI normally switches this on, we build with plain cargo
+tauri = { version = "2", features = ["custom-protocol"] }
+serde_json = "1"
+
+[profile.release]
+strip = true

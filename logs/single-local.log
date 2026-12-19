@@ -1,0 +1,16 @@
+{'id': 'trace-01', 'ok': True, 'got': '14', 'want': '14', 'seconds': 41.0, 'completion_tokens': 332, 'reasoning_tokens': 141}
+{'id': 'trace-02', 'ok': True, 'got': '24 [2, 2, 2]', 'want': '24 [2, 2, 2]', 'seconds': 50.3, 'completion_tokens': 480, 'reasoning_tokens': 233}
+{'id': 'trace-03', 'ok': True, 'got': '1 13 4', 'want': '1 13 4', 'seconds': 37.3, 'completion_tokens': 334, 'reasoning_tokens': 130}
+{'id': 'trace-04', 'ok': True, 'got': "[1, 6, 14, 24, 'stop']", 'want': "[1, 6, 14, 24, 'stop']", 'seconds': 80.1, 'completion_tokens': 784, 'reasoning_tokens': 464}
+{'id': 'math-05', 'ok': True, 'got': '203796', 'want': '203796', 'seconds': 108.6, 'completion_tokens': 1074, 'reasoning_tokens': 736}
+{'id': 'math-06', 'ok': True, 'got': '649', 'want': '649', 'seconds': 92.6, 'completion_tokens': 881, 'reasoning_tokens': 407}
+{'id': 'math-07', 'ok': True, 'got': '1234', 'want': '1234', 'seconds': 53.1, 'completion_tokens': 471, 'reasoning_tokens': 241}
+{'id': 'math-08', 'ok': False, 'got': '275', 'want': '256', 'seconds': 991.4, 'completion_tokens': 9210, 'reasoning_tokens': 9000}
+{'id': 'math-09', 'ok': True, 'got': '27462', 'want': '27462', 'seconds': 202.6, 'completion_tokens': 1869, 'reasoning_tokens': 1334}
+{'id': 'logic-10', 'ok': True, 'got': 'CDAEB', 'want': 'CDAEB', 'seconds': 97.0, 'completion_tokens': 878, 'reasoning_tokens': 696}
+{'id': 'logic-11', 'ok': True, 'got': '6,13,21', 'want': '6,13,21', 'seconds': 117.6, 'completion_tokens': 1091, 'reasoning_tokens': 713}
+{'id': 'algo-12', 'ok': True, 'got': '9', 'want': '9', 'seconds': 120.2, 'completion_tokens': 1088, 'reasoning_tokens': 583}
+{'id': 'algo-13', 'ok': True, 'got': '4', 'want': '4', 'seconds': 71.8, 'completion_tokens': 656, 'reasoning_tokens': 572}
+{'id': 'math-14', 'ok': False, 'got': '', 'want': '320', 'seconds': 970.7, 'completion_tokens': 8983, 'reasoning_tokens': 8983}
+12 correct
+finished

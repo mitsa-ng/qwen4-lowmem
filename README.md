@@ -1,0 +1,54 @@
+# qwen4-lowmem
+
+在一台 M2 / 24 GB 的 MacBook Air 上跑 Swift-Qwen4-35B-A3B（3-bit GGUF），接上 basalt、dsh 和 billion-context，並打包成一個 Tauri App。量測方法和結果在 [REPORT.md](REPORT.md)，過程筆記在 [NOTES.md](NOTES.md)。
+
+這個倉庫是為那一台機器做的。App 只有 ad-hoc 簽章，沒有在別的機器上試過。
+
+## 這裡有什麼
+
+| 路徑 | 內容 |
+|---|---|
+| `start.sh` `stop.sh` `env.sh` | 從專案資料夾啟動 llama.cpp＋basalt |
+| `app/tauri` | App 本體（Rust），視窗顯示 basalt 的聊天介面 |
+| `app/bundle` | 包進 App 的啟動腳本和 dsh 包裝 |
+| `app/build.sh` | 組出自帶模型和引擎的 `Qwen4.app` |
+| `ladder/` | 記憶體階梯、路由軌跡重放、perplexity 的腳本和原始輸出 |
+| `eval/` | 能力題組、評分結果 |
+| `patches/` | basalt 的兩個本機 commit（llama.cpp 當引擎） |
+| `dsh-home/` `bili/` | dsh 設定檔和 billion-context 的設定 |
+
+## 模型
+
+模型檔超過 GitHub 單檔上限，切成每塊 1.9 GiB 放在 release `models`。原始來源是 Hugging Face 的 `ukisai/Swift-Qwen4-35B-A3B-GGUF`。
+
+```sh
+gh release download models -D models -p '*.part-*' -p SHA256SUMS.parts
+cd models
+cat Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf.part-* > Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf
+cat Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file.part-* > Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file
+shasum -a 256 -c SHA256SUMS.parts      # 檢查兩個合併後的檔案
+rm *.part-*
+```
+
+## App
+
+release `app` 有 `Qwen4-app-without-models.tar.gz`：引擎、Python＋basalt、node＋dsh、billion-context，不含模型。
+
+```sh
+gh release download app -p '*.tar.gz' && tar -xzf Qwen4-app-without-models.tar.gz
+cp -c models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file Qwen4.app/Contents/Resources/models/
+codesign --force -s - Qwen4.app && open Qwen4.app
+```
+
+## 從原始碼重建
+
+上游版本（不在這個倉庫裡）：
+
+| 倉庫 | commit |
+|---|---|
+| `ggml-org/llama.cpp` | `b8cf501` |
+| `jesdga95/basalt` | `72a7274`，再 `git am patches/*.patch` |
+| `ranxianglei/billion-context` | `783b552`（npm 套件 0.1.219） |
+| `FareedKhan-dev/kimi-k3-in-c` | `b26ee82`（只當參考） |
+
+`app/build.sh` 另外需要：編好的 `llama.cpp/build`、`basalt/.venv`（uv，Python 3.13）、已安裝的 `dsh`、`bili/node_modules`（`npm install`）、Homebrew 的 `openssl@4`、Rust 工具鏈。

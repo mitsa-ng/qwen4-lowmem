@@ -1,0 +1,59 @@
+dsh: reasoning:
+Let's look at the files. It's a simple single-file bug fix — I'll do it directly.
+dsh: reasoning:
+slugify bugs: consecutive non-alphanumeric characters → multiple hyphens; accent marks are not stripped (combining characters should be removed after NFKD). Fix: use re.sub(r"[^a-z0-9]+", "-", ...) and remove combining characters: text = ''.join(c for c in text if not unicodedata.combining(c)).
+
+wrap bugs: off-by-one `<` vs `<=`; splitting of long words; ValueError when width<1; splitting only on " " — whitespace is fine. Splitting long words: if len(word) > width, chunk it up. Also, if the last chunk of a split word is less than width, subsequent words may continue on that line.
+
+Let's write correct wrap:
+
+def wrap(text, width):
+    if width < 1: raise ValueError
+    words = text.split()
+    if not words: return []
+    lines = []
+    cur = None
+    for word in words:
+        while len(word) > width:  # handle long words
+            if cur is None:
+                cur = word[:width]
+                lines.append(cur)
+                word = word[width:]
+            else:
+                # fill remaining space? Greedy: if cur + word fits... actually split chunks
+                pass
+        ...
+
+Let's design carefully: greedy approach: maintain the current line string `cur` (None if empty). For each word:
+- while len(word) > width:
+  - if cur is None:
+      lines.append(word[:width]); word = word[width:]
+      if not word: break -> cur = None and continue to next word? Note: after splitting, the remainder may still be > width.
+  - else:
+      remaining = width - len(cur); if remaining >= 1: chunk = word[:remaining]; cur += " " + chunk? Hmm, "if it fits, subsequent words may continue on the line of that last chunk."
+
+Simpler approach: first split all words into tokens (split long words into chunks), then do greedy wrapping on tokens with single-space joining. But "if it fits, subsequent words may continue on the line of that last chunk" — if we split into chunks and then greedy-wrap treating each chunk as a word, the line would be "chunk prev chunk" with a space between, which doesn't match "continue on the line of that last chunk." Example: wrap("aaaabbbb ccc", 4): chunks are aaaa, bbbb, ccc. Greedy: line1 "aaaa", line2 "bbbb"? The docstring says a long word is split into chunks of exactly width; if it fits, subsequent words continue on the line of the last chunk. "bbbb ccc" is 8 > 4, so line2 = "bbbb", line3 = "ccc". Hmm, the continuation only applies when the last chunk + subsequent words fit.
+
+Example: wrap("aaaaaa b", 3): chunks are aaa, aaa, b. Line1 = "aaa", then last chunk "aaa" + " b" = "aaa b" fits (5 > 3? no, width is 3, "aaa b" is 5). Doesn't fit. Try width 4: "aaaaaa b": chunks aaaa, aa, b; line1 "aaaa", then "aa b" = 4 fits → ["aaaa", "aa b"]. With chunk-then-greedy: greedy on [aaaa, aa, b]: line1: "aaaa" (fits exactly), "aaaa aa" = 7 > 4 → line1 = "aaaa", line2 = "aa b". Same result. The difference only matters if the line of the last chunk is empty? Actually, if a word longer than width appears when the line has content: e.g. wrap("x aaaaaa", 4): greedy on tokens: "x", then "aaaa" doesn't fit with "x" (1+1+4=6>4) → line1 "x", line2 "aaaa", "aa" fits on line2 → ["x","aaaa","aa"]. Chunk-then-greedy is the same. Difference: in "continuation," the remainder of the split word continues on the *same* line as the preceding chunk without a space — but greedy treating them as separate words only gives a space if they fit on the same line, otherwise a new line, which contradicts "chunks of exactly width." Example wrap("x aaaaab", 4): greedy on tokens: "x", "aaaa","ab" → "aaaa ab" = 7 > 4 → ["x","aaaa","ab"] — but the docstring: split aaaaab into aaaa + ab; the last chunk continues... on the line of the last chunk, which is line 2 (aaaa). "aaaa"+"ab" adjacent = "aaaaab" > 4. So same.
+
+Simplest and correct: process words, splitting long ones; maintain cur as a list of words. For a word longer than width: if cur exists and len(cur) < width, can we append a prefix chunk? No — chunks are exactly width, except the last. Actually, a simpler and sufficient approach for the tests: tokens = flatten each word into chunks of width; then greedy wrap tokens with " ".join. The edge case "continues on the line of that last chunk" only matters when the line of the last chunk is empty — but with flatten-greedy, if the line is empty the chunk always starts a new line. Greedy will put subsequent chunks on the same line if they fit. I think flatten+greedy matches the docstring well enough, and the tests only cover simple cases. Keep it simple (ponytail).
+
+Also "words are separated by whitespace" → use text.split(). Empty → [].
+
+Fix slugify: strip combining characters, collapse consecutive hyphens.
+dsh: reasoning:
+All tests passed. I'll report briefly in Traditional Chinese (user's preference).
+已修好，`python3 -m unittest test_textutil.py` 全過（2 tests OK），額外邊界測試（重音、超寬字斷詞、空字串、width<1）也通過。
+
+`textutil.py` 修了三個 bug（函式簽名與測試檔均未動）：
+
+**`slugify`**
+- NFKD 分解後沒去掉 combining 重音符號 → `é` 會留下 `` ` ``。加了 `"".join(c for c in text if not unicodedata.combining(c))`。
+- `[^a-z0-9]` 逐字取代 → 連續標點會變多個 `-`（`"Hello,  World!"` → `hello---world`）。改成 `[^a-z0-9]+`。
+
+**`wrap`**
+- 沒驗證 `width < 1` → 補 `raise ValueError`。
+- 條件 `len(cur) + len(word) + 1 < width` 差一位（off-by-one），且 `cur` 空時會多算空格；空字串會回傳 `[""]` 而非 `[]`；用 `split(" ")` 沒處理多重空白。
+- 完全沒實作超寬單字切割 → 先把 `len(word) > width` 的詞切成恰為 `width` 的 chunk（最後一块可較短），再 greedy 組行；空行不 append。
+
+驗證結果：`wrap("aaa bbb ccc", 7) == ["aaa bbb", "ccc"]`、`wrap("aaaaaa b", 4) == ["aaaa", "aa b"]`、`slugify("Café  Å—B") == "cafe-a-b"`。

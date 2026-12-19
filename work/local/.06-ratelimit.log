@@ -1,0 +1,50 @@
+dsh: reasoning:
+Let me enumerate the discrepancies with the docstring.
+
+1. `__init__`: validation uses `capacity < 0 or rate < 0` — but the docstring requires > 0, so 0 should raise. Should be `<= 0`.
+
+2. `_refill`: `elapsed = int(now - self.last)` — truncation; the docstring says tokens are continuously added, fractions count. Should be `now - self.last`.
+
+3. Clock going backwards: no tokens added or removed, and refill resumes from the new time. The current code sets `self.last = now` unconditionally, so backward jumps reset `last` and lose elapsed time — actually if elapsed is negative, `tokens += negative*rate` would remove tokens, and `last = now` moves backward, breaking "resumes from new time". Correct: if now < last: self.last = now; return (no token change).
+
+4. Cap at capacity: `self.tokens += elapsed*rate` but never `min(tokens, capacity)`. Docstring: "never above capacity".
+
+5. `allow`: `if self.tokens > cost` should be `>=` (allow when at least cost tokens available).
+
+6. `allow`: cost must be > 0 else ValueError — not checked. Also cost > capacity must return False — with `tokens <= capacity`, `>= cost` would fail naturally since tokens can never exceed capacity... but only if capacity is exactly reached. tokens never exceed capacity, so cost>capacity → tokens <= capacity < cost → False. Fine, but keep explicit? Natural behavior is enough. Actually careful: if cost > capacity and tokens == capacity, tokens >= cost false → returns False. Good.
+
+7. `wait_time`: docstring: `float('inf')` when cost > capacity. Current code returns (cost-tokens)/rate which is finite. Need inf. Also wait_time should raise ValueError for cost<=0? Docstring doesn't say explicitly for wait_time, but allow does. Probably safe to validate cost in both — hmm, "Do not change the public interface" — raising ValueError on cost<=0 in wait_time is arguably a behavior change. Docstring only mentions cost>0 for allow. I'll validate in both? Safer: validate in allow as stated; for wait_time leave... Actually consistency: cost must be > 0 (else ValueError) is stated in the allow bullet. I'll add validation in allow only, and wait_time handles inf. Hmm, but if wait_time(0) → returns 0.0. Fine.
+
+Also wait_time: docstring "0.0 when it could now" — `tokens >= cost` fine.
+
+Let me write the fix.
+
+Also `elapsed` should not be negative.
+
+Let me implement.
+dsh: reasoning:
+Wait — `if now < self.last: self.last = now; return` — the docstring says "no tokens are added or removed, and refilling resumes from the new time". That's right.
+
+Also the case where the clock is the same: elapsed=0, no problem.
+
+Let me run the tests and verify edge cases with a quick script. Also, note that test_burst uses capacity=3, rate=1, and expects 4 calls at t=0: True,True,True,False — with my fix, tokens starts at 3, 3>=1→2, →1, →0, then 0>=1 is false.
+
+Let me verify the other bugs with a quick check.
+dsh: reasoning:
+<acp tokens="223" type="text" time="2026-12-19 07:03:34">m00016</acp>
+All checks pass. cap: tokens==2 → True (I printed b.tokens==2, it showed True). Good.
+
+Done. Reply in Traditional Chinese, conclusion first.
+已修好 `ratelimit.py`，`test_burst` 通過，額外邊界檢查全過。
+
+對照 docstring 找到並修正的偏離：
+
+1. **`_refill` 截斷時間**：`int(now - self.last)` 捨棄小數秒，導致部分 refill 損失 → 改為直接相減。
+2. **未封頂 `capacity`**：refill 只加不截，token 可超過 capacity → 加 `min(self.capacity, ...)`。
+3. **時鐘倒退**：原本會扣掉 tokens 且把 `last` 移到過去 → 改為倒退時只更新 `last`，不動 token。
+4. **`allow` 用 `>` 比較**：`tokens > cost` 讓恰好等於 cost 的情況誤判 False → 改 `>=`。
+5. **`allow` 未驗證 `cost > 0`**：補 `ValueError`。
+6. **`wait_time` 對 `cost > capacity`**：回傳有限值 → 改回傳 `float('inf')`（且在 `allow` 明確擋掉，避免 tokens 恰好等於 capacity 時誤判）。
+7. **建構子驗證**：`capacity < 0 or rate < 0` 允許 0 → 改 `<= 0`，符合 docstring 的「must be > 0」。
+
+公開介面（名稱、簽名、回傳型別）未變動。

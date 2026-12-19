@@ -1,0 +1,119 @@
+# 工作筆記（狀態真相）
+
+目標：在這台 M2 / 24 GB Mac 上，用 basalt + billion-context + Swift-Qwen4-35B-A3B 以低記憶體跑本地模型，接 dsh，實測，出報告。
+限制：只動本機；路徑自行決定；antislop during。
+
+驗收條件
+- [ ] basalt server 在 macOS 起得來，後端為 llama.cpp Metal（basalt 的 CUDA 引擎無法在 Apple Silicon 執行）
+- [ ] Swift-Qwen4-35B-A3B GGUF 載入並回答，記錄記憶體佔用與速度
+- [ ] billion-context 接在 dsh 與 basalt 之間
+- [ ] dsh headless 透過這條鏈完成實際任務
+- [ ] 能力實測（有對照組），結果如實寫進報告
+
+決策
+- 模型：ukisai/Swift-Qwen4-35B-A3B-GGUF 的 GSQ-RCO IQ3_S（15.47 GiB）+ engram IQ4_NL（10.73 GiB，mmap）
+- 引擎：llama.cpp HEAD b8cf501（支援 Qwen4、--ple），原始碼編在 llama.cpp/build
+- basalt 改動：serve/engine/llama.py + --llama-url 旗標，走 mock-engine 的接線路徑
+
+進度
+- 03:16 clone basalt、billion-context、llama.cpp；llama.cpp 編譯完成
+- 下載：aria2c，約 6 MiB/s，預計 1 小時多
+- 03:40 basalt 分支 apple-metal 已提交 1802274（--llama-url + LlamaEngine + 測試 + docs/macos.md）；serve 測試 2550 過，1 個失敗在未改動的樹上也失敗（/var vs /private/var）
+- dsh 隔離在 dsh-home/（DSH_HOME），provider basalt → http://127.0.0.1:8092（anthropic-messages）；billion-context 以 `dsh plugin --profile headless add` 裝入，XDG 目錄在 bili/xdg
+- 開發模型（Qwen3.8-27B IQ2_XS）全鏈路 smoke 通過：dsh 讀檔回答 4127；bili log 有 forward POST → :8092/v1/messages、window native=65536
+- dsh 基礎 prompt 14,771 tokens，加 bili 後 19,654 tokens
+- 誤裝：第一次 npm install 落到 /Users/mac（已 npm uninstall 還原，package.json 只剩 performative-ui）
+- eval/：8 題 agent 題（hidden test 對參考解全過、對 starter 全失敗）、14 題單輪題（答案由程式算出）
+- 下載約 6 MiB/s，engram 先完
+- 對照組單輪題（Agent opus/high，工具使用 2 次：讀題、寫答）：14/14
+- 稽核切片：3 個題目敘述不足（05 時戳、03 list 輸入、04 的 1e+2），已補進 prompt；對照組切片 3 用的是補之前的版本，若它在這三題失敗要用新 prompt 重跑
+- 對照組 8 題（Agent opus/high，舊版 prompt）：隱藏測試 8/8，全部 384 秒；不需重跑
+- 審查切片：5 個問題。已修 4 個並提交（錯誤/中斷串流不再當成正常結束、移除 alive()、缺 tokenizer 直接報錯、more_samplers 與 logit_bias 改為拒絕）。未修：取消要等到下一個 prompt batch（已加 shortcut 註解並寫進 docs/macos.md）。未證實：llama.cpp 對 <|fim_pad|> 等也會停。
+- 04:44 Qwen4 權重下載完成，兩檔 sha256 與發布值相符；載入 34 秒
+- 引擎量測（logs/bench.jsonl，3.1K token prompt 冷讀 + 160 token 貪婪生成，各 3 次）：
+  all-metal 243 / 21.4 tok/s，wired 18.5 GiB（基線 2.42）；cpu-moe 165–175 / 8.2，wired 6.4；cpu-only 53–60 / 9.5–10.7，wired 2.55
+  MTP：cpu-moe 9.6–11.1（接受率 72–79%）；cpu-only 10.2–11.7（與無 MTP 重疊，不採用）；-t 8 無增益
+- 私有記憶體（footprint，載入後未發請求）：cpu-only ctx65536 3389 MB；+MTP 4043；ctx32768 2589；q8 KV 2648；cache-ram 0 無差
+- 定案 lowmem 設定（start.sh 預設）：-ngl 0 -ctk q8_0 -ctv q8_0 --cache-ram 1024，ctx 65536 → 71–73 / 9.5–9.8 tok/s，跑完 3 次後 footprint 3557 MB
+- lowmem 實跑 dsh 第一題中：冷讀 19,557 tokens 339 s（58 tok/s），footprint 3747 MB；mem.sh 先前卡住是我 awk 引號寫錯
+- 07:15 本機 agent 題 6/8 跑完（背景指令 2 小時上限被砍在第 7 題，已重啟跑 07、08）：01 過 1039s、02 過 1360s、03 過 759s、04 敗 1727s（calc.py UnboundLocalError 'pos'，test_power/test_unary）、05 過 580s、06 過 1093s
+- 時間去向：前 6 題生成 18,864 tokens，讀 prompt 4,888 s；11 次約 20K token 的冷讀（每次 340–390 s）。llama.log 證據：'making room for prompt cache entry, removing oldest entry' ×6、'prompt state size 1310 MiB exceeds cache size limit 1024 MiB, skipping' ×1。每個 dsh session 先發一個標題請求佔走唯一 slot。
+- 待辦：07/08 跑完後關掉 dsh 的 session-title-llm 再跑單輪題；報告寫明冷讀成本
+- 08:40 本機 agent 題最終 6/8：07 過 2107s；08 逾時 3000s（隱藏測試 2 個 error：IndexError/KeyError 沒包成 PatchError）。全程 67 個請求、生成 37,746 tokens、讀 prompt 7,240 s、15 次 >15K 冷讀、最大 prompt 44,268；footprint 峰值 5087 MB
+- 08 的 log 顯示：dsh 把使用者全域 AGENTS.md 規則注入了本機模型（它在推理裡引用「驗證不自驗」並想派 subagent），最後一個 tool call 寫在 thinking 區塊內沒被解析
+- billion-context 在 8 題裡沒有觸發壓縮（最大 44K < 門檻 49K）→ 需另做一個觸發壓縮的示範
+- 單輪題 05:xx 起跑中（brs2ym48n）
+- 09:31 本機單輪題 12/14（math-08 答錯 275≠256；math-14 思考 8,983 tokens 撞到我設的 12K 上限沒作答），共 3,034 s、28,131 tokens。已關 dsh session-title-llm、bili maxContextLimit 改 50%，開始壓縮示範（work/harbour，6 檔各約 7.7K tokens）
+- 10:33 壓縮示範完成：codes.txt 6/6 正確，62 分鐘、12 請求；prompt 19.6K→48.9K→21.1K→38.9K→29.8K→21.3K；bili log：2 次模型呼叫 compress（各約 17.7K tokens）、1 次 overflow 同請求重摺、「3 committed fold(s)」
+- REPORT.md 完成；stack 已停
+- 獨立核對（sonnet 子代理）找到報告 5 處數字不符，已更正：MTP 範圍、請求數 65/37,659/7,231、冷讀 14+1、33–49 tok/s、footprint 單位（MB 非 GiB÷1000）
+
+## 2026-12-19 第二輪：參考 kimi-k3-in-c 的做法
+
+使用者新指示：參考 https://github.com/FareedKhan-dev/kimi-k3-in-c 的做法。clone 在 `ref-kimi-k3-in-c/`（只讀）。
+
+他的做法（讀自 docs/ARCHITECTURE、TUNING、PERFORMANCE、BENCHMARKING）：
+- 權重不必常駐。trunk 每 token 全讀所以釘住；routed experts 只碰 top-k，從磁碟 direct I/O 串流，前面放定額 LRU 快取。
+- 記憶體是 dial：硬上限下量 memory ladder，每梯級 3 次，要求輸出 byte-identical。
+- 量 count（讀了多少 bytes、命中率），不要只信秒錶；先量雜訊底。
+- 錄 routing trace，離線重放任何快取大小（LRU vs Belady）。
+- 「cache that was not participating」：開了快取不代表有用到，要看計數。
+
+套到這裡的發現：
+- llama.cpp b8cf501 已內建同一套設計：`-cmoe`（experts 留 host）+ `--moe-cache-mib N`（裝置端 expert 快取）+ `LLAMA_MOE_CACHE_DIRECT_IO=1`（F_NOCACHE 讀取）+ `LLAMA_MOE_CACHE_TRACE`（錄 routing）+ `scripts/moe-cache-tune.py`（重放）。文件 `llama.cpp/docs/moe-cache.md`。所以沒有寫新引擎碼。
+- 位元組帳（`ladder/census.py`）：IQ3_S 檔 15.46 GiB = routed experts 12.64 GiB + 其他 2.82 GiB（token_embd 0.95 是查表）。n-gram 表 10.73 GiB 是 lazy read。
+- 第一輪報告的「私有 3.5 GiB」漏算 page cache：cpu-only 跑一個 3.1K prompt + 256 tokens 後，page cache 握有模型檔 8.99 GiB（mincore 量）。
+- `msync(MS_INVALIDATE)` 可從另一個行程把別人 mmap 的檔案頁踢出 page cache（已實測），ladder 用它讓每梯級冷啟動。
+- ladder 第一輪（`ladder/out/run1/`，故事文字 prompt）：ids 每種計算路徑不同，從第 0 個 token 就分岔。perplexity 檢查（`ladder/out/ppl.tsv`）8 條路徑 2.8698–2.8952，cpu 參考 2.8802：沒有綁錯權重，是 CPU／Metal 核心數值差。k3 的 byte-identical 不成立。
+- 生成速率是雙峰：token 內有 miss 約 6 tok/s，全命中約 15 tok/s。256 tokens 太短，大快取還沒暖。
+- 寫程式工作量的 routing 比故事文字集中：4 GiB 快取命中 90%（重放 90.1%，實際 89.96%）。
+- Q8_0（35.6 + 20.3 GiB）下載中：`models/q8/`，aria2c nohup，約 3 小時。
+
+### 第二輪量測結果（原始檔在 ladder/out/）
+
+重放（`ladder/replay.py ladder/out/code.trace`，寫程式工作量 1,794 decode tokens，每 token 320 次 expert 取用、無快取 391 MiB/token）：
+引擎策略命中率 512 MiB 44.9%、1024 62.6%、2048 78.1%、3072 85.6%、4096 90.1%、6144 95.3%、8192 97.5%、10240 98.4%。
+實際量到（steady-*.log）：44.05、62.80、77.79、89.96、97.53。重放與實測相符。Belady 上限 512 MiB 63.8%、2048 87.6%、4096 94.9%。
+這份 trace 碰過 87.1% 的 experts（10.65 GiB）。
+
+穩態（`ladder/steady.sh`，同一個寫程式請求、temperature 0、1,800 tokens、每次冷啟動並踢掉 page cache；`ladder/out/steady.txt`）：
+| 配置 | tok/s（第 1、2 次） | footprint MB | page cache 內的模型檔 GiB |
+| cpu-only | 8.87 / 見 r2 | 2999 | 10.72 |
+| trunk+512 DIO | 3.78 / 見 r2 | 1870 | 2.85 |
+| trunk+1024 DIO | 4.38 | 2391 | 2.36 |
+| trunk+2048 DIO | 5.58 | 3428 | 2.29 |
+| trunk+4096 DIO | 7.67 / 9.08 | 5475 | 2.04–2.08 |
+| trunk+8192 DIO | 6.15 / 6.55 | 9570 | 1.85 |
+| trunk+2048 mmap | 7.17 | 3363 | 9.35 |
+r2 是相反順序加冷卻的重跑。同配置兩次差到 18%（4096）。8192 比 4096 慢，兩次都如此，原因沒查。
+機器是 Mac14,15（MacBook Air 15 吋 M2，無風扇）。量測期間 aria2c 在背景下載（約 5.5 MiB/s）。
+
+perplexity（`ladder/ppl.sh`，同一段 3,072 tokens 英文技術文）：cpu-b512 2.8802、cpu-b8 2.8861、metal-cmoe-b512 2.8809、metal-cmoe-b8 2.8698、cache512-b8 2.8713、cache1024-b8 2.8713、cache2048-b8 2.8952、cache8192-b8 2.8714、cache2048-b512 2.8809。
+
+start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF）。
+下一步：Q8 下載完 → sha256 → census → 同文 perplexity → 穩態速度 → 重測 4 個失敗題（agent 04、08；單輪 math-08、math-14）。
+
+## 2026-12-19 第三輪：使用者中斷後給了影片 https://www.youtube.com/watch?v=W0iki1ipepQ
+
+「Qwen 4 Says 36GB. A 24GB Mac Mini Runs It at 51 tok/s」（Mind The Prompt）。字幕與說明用 yt-dlp 抓，來源實測文 halfpennymac.com/qwen4-35b-a3b-24gb-mac-mini-benchmark。
+影片做法：4-bit 檔（Unsloth UD-IQ4_XS，兩個檔放同資料夾）+ 原版 llama.cpp 預設值（不給 -ngl、不給 load 旗標，讓 auto-fit 決定）+ `-np 1 -c 32768`。n-gram 表留磁碟。GPU 佔 16.8 GB。24 GB M5 Pro 上 42–51 tok/s。
+警告：不要加 `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU`（手動放 tensor 會關掉 auto-fit）。2-bit 檔偏離原模型約 3 倍於 4-bit。MTP 草稿（`--spec-type draft-mtp --spec-draft-n-max 2`）對程式碼 1.24 倍。context 越大越慢（auto-fit 把層移出 GPU）。
+
+動作：
+- 使用者中斷時 Q8 下載被停（主檔 18/35 GiB、表 18/20 GiB，留在 `models/q8/`，可用 `aria2c -c -i aria.txt` 續傳）。沒有續傳，因為影片方向是 4-bit 全 GPU。
+- 下載 Swift IQ4_XS 主檔到 `models/iq4/`（19.11 GiB，sha256 5789d454…b2b3）。它的第二個分片就是現有的 n-gram 表（sha256 419b9385…c4b4 相同），用 symlink。
+- 現有 IQ3_S 檔照影片預設跑（auto-fit、ctx 65536、寫程式工作量 1,800 tokens）：19.86 tok/s，裝置記憶體預估 15,526／18,185 MiB，42/42 層上 GPU，系統 wired 17.94 GiB，swap 4.8 → 7.8 GB。加 MTP：17.96 tok/s，swap 8.5 GB（單次，沒有比較快）。
+- cpu-only-r2 7.48 tok/s（第一次 8.87）；trunk+512-r2 3.69（3.78）。
+
+### 第三輪結果（2026-12-19 晚）
+- IQ4_XS auto-fit（ctx 65536）：預估 19,782 MiB > 18,185，系統 swap 到約 12.6 GiB，生成 0.1 tok/s，約第 250 token 手動停掉。這台機器開著其他程式時跑不動 4-bit 全 GPU。
+- perplexity：IQ4_XS 2.8418 對 IQ3_S 2.8809（同路徑），好 1.4%。
+- 第二份完整能力樣本（IQ3_S、全 GPU、`LLAMA_FLAGS='--cache-ram 1024 -lv 4'`）：agent 6/8（敗 01、07），8,596 s；單輪 12/14（錯 math-08、logic-10），1,611 s。第一輪 6/8（敗 04、08）、12/14（錯 math-08、math-14）。
+- REPORT.md 已加第二輪章節；第一輪原文備份在 REPORT-round1.md。sonnet 子代理查核約 175 個數字，找到單位錯誤（MB÷1000 當 GiB，第二次犯）等 6 處，已更正。
+- Q8 半成品 37 GiB 留在 models/q8/，未續傳。
+
+## 第四輪：打包成 App（12-19 晚到 12-20 凌晨）
+- 先做 AppleScript 版，使用者改要求全部打包，再要求用 Tauri 重寫並把介面放進視窗。最終版：app/tauri（Rust）＋ app/bundle（腳本）＋ app/build.sh。
+- 打包要點：llama-server 的 rpath 改 @executable_path，Homebrew 的 libssl/libcrypto 一起帶；Python 用 uv 的 standalone；node 用官方 v25.9.0（Homebrew 的 node 依賴十幾個 dylib）；dsh 外掛註冊是三個絕對路徑 symlink，由 dsh.sh 每次重建。
+- 踩到的事：重建時刪掉了使用者正在跑的舊版 App，他們的模型服務在 23:28 被停掉（時間點和我啟動新版相同）。XProtect 首次啟動掃 4 到 5 分鐘。WKWebView 視窗在背景時不跑 requestAnimationFrame，背景截圖看起來像聊天沒更新，拉到前景就正常。
+- 「最快」模式在 VM 佔 14 GB 時 swap 11.9 GiB、1.7 到 5.2 tok/s，所以加了「模式」選單；目前留在省記憶體（mode=light）。

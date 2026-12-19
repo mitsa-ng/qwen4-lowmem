@@ -1,0 +1,21 @@
+{"label": "cpu-only", "completion_tokens": 1800, "seconds": 203.0, "tok_s_overall": 8.87, "tok_s_last_third_median": 9.61, "tok_s_3s_windows": [8.62, 9.63, 9.42, 10.13, 9.73, 10.37, 10.58, 10.4, 8.92, 10.16, 9.
+footprint=2999MB  rss=12.75GiB  system_wired=2.58GiB  swap_used=5670.81M
+model_in_page_cache_gib 10.72 ngram 0.34
+{"label": "trunk+512", "completion_tokens": 1800, "seconds": 476.0, "tok_s_overall": 3.78, "tok_s_last_third_median": 3.81, "tok_s_3s_windows": [3.67, 3.87, 3.84, 4.02, 3.83, 3.98, 4.02, 3.93, 3.86, 3.76, 3.4, 
+footprint=1870MB  rss=4.36GiB  system_wired=6.59GiB  swap_used=5670.81M
+model_in_page_cache_gib 2.85 ngram 0.35
+{"label": "trunk+1024", "completion_tokens": 1800, "seconds": 411.0, "tok_s_overall": 4.38, "tok_s_last_third_median": 4.35, "tok_s_3s_windows": [4.13, 4.85, 4.22, 4.59, 4.73, 5.48, 4.83, 4.79, 4.82, 4.85, 4.79
+footprint=2391MB  rss=4.16GiB  system_wired=7.10GiB  swap_used=5670.81M
+model_in_page_cache_gib 2.36 ngram 0.3
+{"label": "trunk+2048", "completion_tokens": 1800, "seconds": 322.7, "tok_s_overall": 5.58, "tok_s_last_third_median": 5.05, "tok_s_3s_windows": [5.16, 5.24, 7.41, 5.92, 6.04, 5.96, 4.82, 6.31, 5.64, 4.79, 4.91
+footprint=3428MB  rss=5.05GiB  system_wired=8.12GiB  swap_used=5670.81M
+model_in_page_cache_gib 2.29 ngram 0.28
+{"label": "trunk+4096", "completion_tokens": 1800, "seconds": 234.8, "tok_s_overall": 7.67, "tok_s_last_third_median": 7.68, "tok_s_3s_windows": [7.23, 8.16, 6.82, 6.52, 6.66, 5.97, 8.9, 9.67, 9.64, 6.84, 6.33,
+footprint=5475MB  rss=6.54GiB  system_wired=10.64GiB  swap_used=4946.25M
+model_in_page_cache_gib 2.04 ngram 0.29
+{"label": "trunk+8192", "completion_tokens": 1800, "seconds": 292.6, "tok_s_overall": 6.15, "tok_s_last_third_median": 6.1, "tok_s_3s_windows": [6.53, 6.16, 6.63, 5.7, 6.73, 5.94, 6.29, 5.69, 5.98, 6.22, 6.42, 
+footprint=9570MB  rss=10.04GiB  system_wired=14.22GiB  swap_used=4922.25M
+model_in_page_cache_gib 1.85 ngram 0.21
+{"label": "trunk+2048-mmap", "completion_tokens": 1800, "seconds": 251.2, "tok_s_overall": 7.17, "tok_s_last_third_median": 7.29, "tok_s_3s_windows": [6.23, 6.54, 7.48, 6.23, 5.97, 6.04, 5.49, 6.87, 7.16, 8.24,
+footprint=3363MB  rss=11.63GiB  system_wired=7.83GiB  swap_used=4922.25M
+model_in_page_cache_gib 9.35 ngram 0.04

@@ -1,0 +1,32 @@
+# upstream checkouts: pinned by commit in README.md, basalt's two local commits are in patches/
+/llama.cpp/
+/basalt/
+/billion-context/
+/ref-kimi-k3-in-c/
+# weights: split into parts on the "models" release
+/models/*.gguf
+/models/*.gguf_file
+/models/.cache/
+/models/engram/
+/models/iq4/
+/models/q8/
+/models/*.log
+# built or installed
+/Qwen4.app/
+/app/tauri/target/
+/app/cache/
+/tok/
+/dev-tok/
+/bili/node_modules/
+/bili/xdg/data/
+/bili/xdg/state/
+node_modules/
+# dsh runtime state
+/dsh-home/sessions/
+/dsh-home/storages/
+/dsh-home/.anonymous-user-id
+/dsh-home/profiles/*/.plugin-manager/
+*.pid
+__pycache__/
+.DS_Store
+/upload/

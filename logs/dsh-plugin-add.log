@@ -1,0 +1,29 @@
+
+   ╭──────────────────────────────────────────╮
+   │                                          │
+   │   Update available! 10.33.2 → 12.30.1.   │
+   │   Changelog: https://pnpm.io/v/12.30.1   │
+   │     To update, run: pnpm add -g pnpm     │
+   │                                          │
+   ╰──────────────────────────────────────────╯
+
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Progress: resolved 6, reused 0, downloaded 0, added 0
+Progress: resolved 17, reused 0, downloaded 0, added 0
+Progress: resolved 36, reused 0, downloaded 0, added 0
+Progress: resolved 60, reused 0, downloaded 0, added 0
+Progress: resolved 75, reused 0, downloaded 0, added 0
+
+dependencies:
++ billion-context ^0.1.219
+
+Packages: +75
++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 75, reused 0, downloaded 22, added 21
+Progress: resolved 75, reused 0, downloaded 47, added 46
+Progress: resolved 75, reused 0, downloaded 71, added 71
+Progress: resolved 75, reused 0, downloaded 73, added 73
+Progress: resolved 75, reused 0, downloaded 74, added 74
+Progress: resolved 75, reused 0, downloaded 75, added 74
+Progress: resolved 75, reused 0, downloaded 75, added 75, done
+Done in 1m 0.9s using pnpm v10.33.2

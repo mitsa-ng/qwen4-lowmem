@@ -1,0 +1,11 @@
+Resolved 19 packages in 12ms
+Prepared 2 packages in 1.36s
+Installed 8 packages in 43ms
+ + execnet==2.1.2
+ + iniconfig==2.3.1
+ + packaging==26.4
+ + pluggy==1.7.0
+ + pygments==2.21.0
+ + pytest==9.1.1
+ + pytest-xdist==3.9.0
+ + safetensors==0.8.0

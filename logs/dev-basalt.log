@@ -1,0 +1,70 @@
+[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe
+[server] ready    http://127.0.0.1:8092/v1  openai+anthropic  stats http://127.0.0.1:8092/
+[server] weights  loaded, ctx=40960 images=off
+[server] live | s1 tg=4/40 8.0t/s | total 8t/s
+[server] s1 done  pp=26/22c 0.4s  tg=6 7.2t/s  ttft=0.5s  end=stop
+[server] s1 done  pp=26/22c 0.3s  tg=6 7.1t/s  ttft=0.5s  end=stop
+[server] thinking budget 3054 tokens, output cap 4096 (answer-room auto)
+[server] live | s1 tg=4/4096 7.9t/s | total 8t/s
+[server] live | s1 tg=16/4096 6.3t/s | total 6t/s
+[server] live | s1 tg=28/4096 6.1t/s | total 6t/s
+[server] live | s1 tg=40/4096 6.0t/s | total 6t/s
+[server] live | s1 tg=52/4096 6.0t/s | total 6t/s
+[server] live | s1 tg=64/4096 5.9t/s | total 6t/s
+[server] live | s1 tg=76/4096 5.9t/s | total 6t/s
+[server] live | s1 tg=88/4096 5.9t/s | total 6t/s
+[server] live | s1 tg=100/4096 5.9t/s | total 6t/s
+[server] live | s1 tg=112/4096 5.9t/s | total 6t/s
+[server] live | s1 tg=124/4096 5.9t/s | total 6t/s
+[server] live | s1 tg=136/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=148/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=160/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=172/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=184/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=196/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=208/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=220/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=232/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=244/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=256/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=268/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=280/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=292/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=304/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=316/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=328/4096 5.8t/s | total 6t/s
+[server] live | s1 tg=340/4096 5.7t/s | total 6t/s
+[server] s1 done  pp=207/0c  tg=340 5.7t/s  ttft=0.6s  end=cancelled
+[server] thinking budget 12270 tokens, output cap 16384 (answer-room auto)
+[server] s1 read  pp=19654 38s
+[server] s1 read  pp=19654 94s
+[server] s1 read  pp=19654 176s
+[server] s1 read  pp=19654 268s
+[server] s1 read  pp=19654 351s
+[server] s1 read  pp=19654 437s
+[server] s1 read  pp=19654 528s
+[server] s1 read  pp=19654 621s
+[server] s1 read  pp=19654 719s
+[server] s1 read  pp=19654 770s
+[server] s1 read  pp=19654 780s
+[server] s1 read  pp=19654 806s
+[server] live | s1 tg=3/16384 4.1t/s | total 4t/s
+[server] live | s1 tg=9/16384 3.1t/s | total 3t/s
+[server] live | s1 tg=15/16384 2.9t/s | total 3t/s
+[server] live | s1 tg=21/16384 2.8t/s | total 3t/s
+[server] live | s1 tg=27/16384 2.8t/s | total 3t/s
+[server] live | s1 tg=33/16384 2.8t/s | total 3t/s
+[server] live | s1 tg=39/16384 2.7t/s | total 3t/s
+[server] live | s1 tg=45/16384 2.7t/s | total 3t/s
+[server] live | s1 tg=51/16384 2.7t/s | total 3t/s
+[server] s1 done  pp=19654/0c 805.1s 24t/s  tg=55 2.7t/s  ttft=805.9s  end=stop
+[server] thinking budget 12270 tokens, output cap 16384 (answer-room auto)
+[server] s1 read  pp=19866 11s
+[server] live | s1 tg=4/16384 4.1t/s | total 4t/s
+[server] live | s1 tg=10/16384 3.3t/s | total 3t/s
+[server] live | s1 tg=16/16384 3.2t/s | total 3t/s
+[server] live | s1 tg=22/16384 3.1t/s | total 3t/s
+[server] live | s1 tg=28/16384 3.0t/s | total 3t/s
+[server] s1 done  pp=19866/19650c 10.6s  tg=31 3.0t/s  ttft=10.9s  end=stop
+[server] stopping (Ctrl+C again to force)
+[server] stopped

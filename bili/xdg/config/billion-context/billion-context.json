@@ -1,0 +1,16 @@
+{
+  "providers": {
+    "http://127.0.0.1:8092": {
+      "models": {
+        "swift-qwen4": {
+          "context": 65536,
+          "output": 8192
+        }
+      }
+    }
+  },
+  "compress": {
+    "maxContextLimit": "50%",
+    "emergencyThresholdPercent": "95%"
+  }
+}

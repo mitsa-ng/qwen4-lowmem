@@ -1,0 +1,35 @@
+#!/bin/sh
+# The app's copy of the project's start.sh: everything is read from the app, logs go to Application Support.
+# Default is the fastest profile (all on the GPU, about 15 GiB). env: CTX, LLAMA_FLAGS (see the project's start.sh).
+R="$(cd "$(dirname "$0")" && pwd)"
+S="$HOME/Library/Application Support/Qwen4"
+L="$S/logs"
+# the app's 模式 menu writes $S/mode; LLAMA_FLAGS from the environment wins over it
+if [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = light ]; then
+  export LLAMA_MOE_CACHE_DIRECT_IO=1
+  LLAMA_FLAGS='-ngl 99 -cmoe --moe-cache-mib 2048 -ctk q8_0 -ctv q8_0 --cache-ram 1024'
+fi
+"$R/stop.sh" >/dev/null 2>&1
+mkdir -p "$L"
+nohup "$R/engine/llama-server" -m "$R/models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf" \
+  --ple "$R/models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file" --host 127.0.0.1 --port 8091 \
+  -c "${CTX:-65536}" -np 1 ${LLAMA_FLAGS:---cache-ram 1024} > "$L/llama.log" 2>&1 &
+echo $! > "$L/llama.pid"
+i=0
+until curl -sf http://127.0.0.1:8091/health >/dev/null 2>&1; do
+  i=$((i + 1)); [ $i -gt 300 ] && { echo "llama-server did not come up, see $L/llama.log"; exit 1; }
+  kill -0 "$(cat "$L/llama.pid")" 2>/dev/null || { echo "llama-server exited, see $L/llama.log"; exit 1; }
+  sleep 2
+done
+# sampling defaults are the model card's; a request's own fields win
+cd "$R/basalt" || exit 1
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$R/site-packages" nohup "$R/python/bin/python3.13" -m serve.server \
+  --llama-url http://127.0.0.1:8091 --tokenizer "$R/tok/tokenizer" --alias swift-qwen4 --port 8092 \
+  --temperature 1.0 --top-p 0.95 --top-k 20 > "$L/basalt.log" 2>&1 &
+echo $! > "$L/basalt.pid"
+i=0
+until curl -sf http://127.0.0.1:8092/health >/dev/null 2>&1; do
+  i=$((i + 1)); [ $i -gt 30 ] && { echo "basalt did not come up, see $L/basalt.log"; exit 1; }
+  sleep 1
+done
+echo "ready: basalt http://127.0.0.1:8092 (OpenAI /v1, Anthropic /v1/messages) on llama.cpp http://127.0.0.1:8091"

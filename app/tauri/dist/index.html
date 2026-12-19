@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>Qwen4</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.6 -apple-system, sans-serif; }
+  body { margin: 0; height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; }
+  .spin { width: 28px; height: 28px; border: 3px solid color-mix(in srgb, currentColor 20%, transparent); border-top-color: currentColor; border-radius: 50%; animation: r 1s linear infinite; }
+  @keyframes r { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  p { margin: 0; max-width: 40em; padding: 0 24px; }
+  #sub { opacity: .65; font-size: 14px; white-space: pre-wrap; }
+</style>
+<div class="spin" id="spin" role="status" aria-label="載入中"></div>
+<p id="msg">模型載入中</p>
+<p id="sub">約 1 分鐘，好了會自動換成聊天介面。</p>
+<script>
+  // called from Rust when start.sh gives up
+  function fail(why) {
+    document.getElementById("spin").remove();
+    document.getElementById("msg").textContent = "啟動失敗";
+    document.getElementById("sub").textContent = why;
+  }
+</script>
+</html>

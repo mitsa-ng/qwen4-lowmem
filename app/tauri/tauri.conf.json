@@ -1,0 +1,11 @@
+{
+  "productName": "Qwen4",
+  "version": "0.1.0",
+  "identifier": "local.qwen4",
+  "build": { "frontendDist": "./dist" },
+  "app": {
+    "windows": [{ "title": "Qwen4", "width": 1280, "height": 860 }],
+    "security": { "csp": null }
+  },
+  "bundle": { "active": false }
+}
