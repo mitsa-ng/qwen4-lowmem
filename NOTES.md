@@ -120,3 +120,7 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 
 ## 清理（2026-12-20）
 - 刪除 models/q8（37 GiB 半成品）、models/iq4（19 GiB）、app/tauri/target、app/cache、dev-tok、models/aria.log、已上傳的模型分塊。空間 109 → 183 GiB。
+
+## 第五輪：Agent 內嵌進 App（2026-12-20）
+- 頁面 → Agent（⌘2）：Rust 以 `dsh.sh headless --json` 跑任務，逐行 eval 到 dist/agent.html；session id 帶到下一句。移除 agent.command（Terminal）。
+- 實測（省記憶體）：fib.py 任務 440 s，回 832040；追問檔名 ~40 s，輸入 258 tokens；停止後 dsh 結束，llama 20 s 內停止處理。

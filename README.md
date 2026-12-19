@@ -32,10 +32,11 @@ rm *.part-*
 
 ## App
 
-release `app` 有 `Qwen4-app-without-models.tar.gz`：引擎、Python＋basalt、node＋dsh、billion-context，不含模型。
+release `app` 有 `Qwen4-app-without-models.tar.gz`：引擎、Python＋basalt、node＋dsh、billion-context，不含模型。視窗有兩頁：⌘1 聊天（basalt），⌘2 Agent（dsh＋billion-context，工作目錄 `~/Qwen4-workspace`）。
 
 ```sh
 gh release download app -p '*.tar.gz' && tar -xzf Qwen4-app-without-models.tar.gz
+mkdir -p Qwen4.app/Contents/Resources/models
 cp -c models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file Qwen4.app/Contents/Resources/models/
 codesign --force -s - Qwen4.app && open Qwen4.app
 ```
