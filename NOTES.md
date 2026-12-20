@@ -153,3 +153,5 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - 切模式後 dsh 換 token，App 停在登入頁：sessionStorage.q4 只允許整個 session 重載一次。改成登入成功就清掉旗標。
 - 「一半」模式（-ngl 99 -ncmoe 21：前 21 層的專家在 CPU 從 page cache 算，不釘住）：乾淨時 bench prompt 156–193、生成 15.1–16.5 tok/s，wired 11.8 GiB（基線 2.6）。-ncmoe 14：17–18 tok/s，wired 14.0。6 GiB 專家快取：生成 6.7，不划算。
 - App 裝上一半模式後，另一個 thread 又跑起 gapcons（--smoke，4.4 GB，用 GPU），同配置只剩 6.9–7.3 tok/s、wired 16 GiB。
+- 底層參數掃描（gapcons --ablate 同時在跑，基線已釘 7.0 GiB，數字雜訊大）：-ub 2048 -b 2048 是唯一明顯的效果，prompt 88–103 vs 基線 30–41 tok/s（CPU 端專家每 2048 個 prompt token 才搬上 GPU 一次）。cpu-share、全 CPU＋6 GiB 快取、-t 4 看不出差別。一半模式加上 -ub 2048。
+- 22:40 我重啟引擎時使用者的 LINE 對話正在跑，被打斷（server is shutting down）。20:27 那次 Compute error 在最快模式，推測是 GPU 記憶體不足，沒看 log。
