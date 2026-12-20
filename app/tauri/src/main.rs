@@ -60,7 +60,7 @@ fn main() {
             menu.append(&Submenu::with_items(app, "頁面", true, &[&agent, &chat])?)?;
             // numbers are this machine's measurements (REPORT.md)
             let fast = MenuItem::with_id(app, "fast", "最快：全放 GPU（約 15 GiB，約 20 tok/s）", true, None::<&str>)?;
-            let half = MenuItem::with_id(app, "half", "一半：一半專家放 GPU（釘住約 9 GiB，約 16 tok/s）", true, None::<&str>)?;
+            let half = MenuItem::with_id(app, "half", "一半：多數專家放 GPU（釘住約 11 GiB，約 15 tok/s）", true, None::<&str>)?;
             let light = MenuItem::with_id(app, "light", "省記憶體：2 GiB 專家快取（約 5.6 GiB，約 5 tok/s）", true, None::<&str>)?;
             menu.append(&Submenu::with_items(app, "模式", true, &[&fast, &half, &light])?)?;
             Ok(menu)

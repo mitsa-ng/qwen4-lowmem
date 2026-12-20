@@ -11,9 +11,9 @@ if [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = light ]; then
   export LLAMA_MOE_CACHE_DIRECT_IO=1
   LLAMA_FLAGS='-ngl 99 -cmoe --moe-cache-mib 2048 -ctk q8_0 -ctv q8_0 --cache-ram 2048'
 elif [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = half ]; then
-  # experts of the first 21 layers run on the CPU from the page cache (not pinned): ~9 GiB pinned, 15-16 tok/s;
+  # experts of the first 18 layers run on the CPU from the page cache (not pinned): ~11 GiB pinned, 14-16 tok/s;
   # -ub 2048 ships those experts to the GPU once per 2048 prompt tokens instead of 512: prompt reading ~2.5x
-  LLAMA_FLAGS='-ngl 99 -ncmoe 21 -ub 2048 -b 2048 -ctk q8_0 -ctv q8_0 --cache-ram 2048'
+  LLAMA_FLAGS='-ngl 99 -ncmoe 18 -ub 2048 -b 2048 -ctk q8_0 -ctv q8_0 --cache-ram 2048'
 fi
 "$R/stop.sh" >/dev/null 2>&1
 for port in 8091 8092 8093; do

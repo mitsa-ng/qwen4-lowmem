@@ -155,3 +155,6 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - App 裝上一半模式後，另一個 thread 又跑起 gapcons（--smoke，4.4 GB，用 GPU），同配置只剩 6.9–7.3 tok/s、wired 16 GiB。
 - 底層參數掃描（gapcons --ablate 同時在跑，基線已釘 7.0 GiB，數字雜訊大）：-ub 2048 -b 2048 是唯一明顯的效果，prompt 88–103 vs 基線 30–41 tok/s（CPU 端專家每 2048 個 prompt token 才搬上 GPU 一次）。cpu-share、全 CPU＋6 GiB 快取、-t 4 看不出差別。一半模式加上 -ub 2048。
 - 22:40 我重啟引擎時使用者的 LINE 對話正在跑，被打斷（server is shutting down）。20:27 那次 Compute error 在最快模式，推測是 GPU 記憶體不足，沒看 log。
+- gapcons 停掉時乾淨重測（每個配置新程序）：-ncmoe 21 -ub 512 生成 13.6、prompt 119；-ub 2048 生成 12.8–13.7、prompt 172–180；-ncmoe 18 -ub 2048 生成 14.1–16.0、prompt 127–218，wired 13.4（釘住約 10.9 GiB）；-ncmoe 16 生成 13.5–14.0，沒有更好。一半模式改成 -ncmoe 18。
+- 舊的引擎程序在 gapcons 擠壓期間被壓縮了 2.7 GB，之後即使 gapcons 停了也只有 6–13 tok/s：記憶體被擠過後要重開引擎。
+- 23:41 使用者在 gapcons 的 thread 自己說「繼續」，gapcons 回來後同配置只剩 1.5–1.8 tok/s。兩者不能同時快。
