@@ -149,14 +149,14 @@ kimi-k3-in-c 要求每一級記憶體的輸出完全相同。這裡做不到：�
 - 用乾淨環境（PATH 只有系統目錄）跑 App 內的 `dsh.sh headless`，讀檔算出 4127，billion-context 的 log 有 2 次 forward。
 - 在視窗內送訊息，回覆顯示在聊天分頁。關閉 App 後 0 個殘留程序。使用過後簽章仍驗證通過。
 - 「模式」選單切換會重啟模型並回到聊天頁。
-- 「頁面 → Agent」（⌘2）在同一個視窗裡跑 dsh＋billion-context，接 App 內的模型，工作目錄 `~/Qwen4-workspace`。實測（省記憶體模式）：寫 `fib.py` 並執行驗證，回報 832040，正確，共 440 秒，其中第一步讀約 1.9 萬 tokens 的系統提示佔大部分。接著問「剛剛那個檔案叫什麼」，同一個 session 回答 `fib.py`，約 40 秒，輸入只有 258 tokens（前面的已在快取）。⌘1 回聊天頁。
+- 開 App 後直接是 DeepSeek Harness 自己的網頁介面（`dsh web`，⌘1），模型已設成 App 內的 `Swift Qwen4-35B-A3B (local)`，請求經 billion-context 再到 basalt。實測（省記憶體模式）：在介面裡問「用 python 算 2 的 100 次方的各位數字和」，回答 115，正確，用時 6 分 50 秒，2 步，5.6 tok/s；billion-context 的 log 有這個 session 的 forward。⌘2 是 basalt 的聊天與監控頁。
 
 要知道的限制：
 
 - 建置後第一次啟動要等 4 到 5 分鐘，系統的 XProtect 會掃整個 27 GiB。之後啟動 33 到 60 秒。
 - 「最快」模式釘住約 15 GiB。VM 佔 14 GB 時實測 swap 到 11.9 GiB，生成掉到 1.7 到 5.2 tok/s，視窗一度全白。這種時候用「省記憶體」模式（約 5.6 GiB）。
 - 大檔是 APFS clone，在這顆磁碟上幾乎不佔額外空間；複製到別顆磁碟就是實際的 27 GiB。
-- 只有 ad-hoc 簽章，只能在這台機器用。Agent 頁面跑 dsh 的 headless 設定檔，不會詢問權限，只能寫工作目錄。同一時間只跑一個任務，「停止」會結束 dsh。「新對話」開新 session；重開 App 後之前的對話不會接回。
+- 只有 ad-hoc 簽章，只能在這台機器用。dsh web 的設定檔是從 headless 複製來的（本機模型、billion-context），預設工作區 `~/Qwen4-workspace`、權限「工作區內修改」。它只聽 127.0.0.1:8093，登入用啟動時印出的一次性網址，App 會自動帶入。
 - 可寫的狀態（dsh 設定檔、外掛設定、log、模式）在 `~/Library/Application Support/Qwen4`。
 
 ## 第一輪原始報告

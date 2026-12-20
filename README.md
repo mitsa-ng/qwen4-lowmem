@@ -32,7 +32,7 @@ rm *.part-*
 
 ## App
 
-release `app` 有 `Qwen4-app-without-models.tar.gz`：引擎、Python＋basalt、node＋dsh、billion-context，不含模型。視窗有兩頁：⌘1 聊天（basalt），⌘2 Agent（dsh＋billion-context，工作目錄 `~/Qwen4-workspace`）。
+release `app` 有 `Qwen4-app-without-models.tar.gz`：引擎、Python＋basalt、node＋dsh、billion-context，不含模型。視窗有兩頁：⌘1 DeepSeek Harness 自己的網頁介面（dsh web＋billion-context，接本機模型），⌘2 basalt 的聊天與監控。
 
 ```sh
 gh release download app -p '*.tar.gz' && tar -xzf Qwen4-app-without-models.tar.gz

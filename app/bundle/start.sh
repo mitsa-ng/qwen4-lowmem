@@ -32,4 +32,16 @@ until curl -sf http://127.0.0.1:8092/health >/dev/null 2>&1; do
   i=$((i + 1)); [ $i -gt 30 ] && { echo "basalt did not come up, see $L/basalt.log"; exit 1; }
   sleep 1
 done
-echo "ready: basalt http://127.0.0.1:8092 (OpenAI /v1, Anthropic /v1/messages) on llama.cpp http://127.0.0.1:8091"
+# DeepSeek Harness' own browser UI, on the same model; it prints its login URL (with a token) once it listens
+mkdir -p "$HOME/Qwen4-workspace" && cd "$HOME/Qwen4-workspace" || exit 1
+rm -f "$L/dsh-web.url"
+nohup "$R/dsh.sh" web --no-open --host 127.0.0.1 --port 8093 > "$L/dsh-web.log" 2>&1 &
+echo $! > "$L/dsh-web.pid"
+i=0
+until sed -n 's/^dsh web: //p' "$L/dsh-web.log" | grep -q .; do
+  i=$((i + 1)); [ $i -gt 120 ] && { echo "dsh web did not come up, see $L/dsh-web.log"; exit 1; }
+  kill -0 "$(cat "$L/dsh-web.pid")" 2>/dev/null || { echo "dsh web exited, see $L/dsh-web.log"; exit 1; }
+  sleep 1
+done
+sed -n 's/^dsh web: //p' "$L/dsh-web.log" | head -1 > "$L/dsh-web.url"
+echo "ready: basalt http://127.0.0.1:8092 (OpenAI /v1, Anthropic /v1/messages) on llama.cpp http://127.0.0.1:8091, dsh web $(cat "$L/dsh-web.url")"

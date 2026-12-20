@@ -9,6 +9,11 @@ if [ ! -d "$S/dsh-home" ]; then      # first run: the profile and the plugin's c
   sed -i '' "s|@S@|$S|g" "$S"/dsh-home/profiles/headless/node_modules/.modules.yaml \
     "$S"/dsh-home/profiles/headless/node_modules/.pnpm-workspace-state-v1.json
 fi
+# the web profile is the headless one (local model, billion-context) with dsh's browser UI in place of headless
+P="$S/dsh-home/profiles"
+if [ ! -d "$P/web" ]; then
+  cp -Rc "$P/headless" "$P/web" && sed -i '' 's/dsh-profile-headless/dsh-profile-web/; s|"@deepseek-ai/dsh-headless"|"@deepseek-ai/dsh-web-app"|' "$P/web/package.json" || exit 1
+fi
 # the plugin is registered as three links into the app, and the app may have been moved
 for l in bundle:dsh-native-client gate:dsh-compaction-gate index:dsh-native; do
   ln -sf "$R/bili/node_modules/billion-context/dist/agent/${l#*:}.js" "$S/dsh-home/node_modules/billion-context/${l%%:*}.js"
