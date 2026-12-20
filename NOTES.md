@@ -134,3 +134,11 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - `askmodel`：清掉 app 的 DSH_HOME/XDG 後跑使用者自己的 `dsh --profile headless`（z.ai GLM 預設；`provider/model` → NVIDIA 免費路由）。實測 2–3 s 回答。
 - skill `qwen4-toolbox.md`（dsh.sh 連到 `$DSH_HOME/skills`）：操作電腦、上網來源、任務→工具表、免費模型（askmodel＋公開免費 API 表）、使用者給的 SmolSwarm-9B / Fable-Kawaii-3D-ThreeJS / Cactus mirage。
 - 實測（App 內新會話，省記憶體）：模型自己載入 qwen4-toolbox，websearch 給出 huggingface.co/prithivMLmods/SmolSwarm-9B-GGUF，askmodel（GLM）一句話介紹 llama.cpp，osascript 通知 exit 0；15:58 送出、16:17 完成，3 步。每輪 ~31k token 提示詞在快取不中時要全部重讀（~73 tok/s，約 7 分鐘）。
+
+## 第七輪：為什麼慢、怎麼修（2026-12-20）
+- 量測（同一測試任務 19 分）：讀提示詞 ~14 分、生成 ~4 分。新會話 28,262 token × 73 tok/s = 6.5 分；第 3 次請求整段 31,302 token 重讀 7 分。
+- 原因 1：billion-context 在第 3 次請求把所有訊息重新編號（`<acp … time>m00001` → `m00006`，log 無 `[msgid] aligned`、`membership probe needle=miss`），之後內容全變。Qwen4 在這版 llama.cpp 不建 context checkpoint，只要中途不同就從 0 重讀（f_keep 0.61 仍 0 cache）。
+- 修 1：App 的 web profile 拿掉 billion-context（headless 保留）；dsh 直接打 basalt。
+- 修 2：`web.patch.yml` 用完整 standard preset 去掉 schedule/goal/subagent/workflow/cordis_inspect/plugin_manager（patch 會整個取代 row 的 config，不是依 id 合併）。工具 39 → 17，新會話提示詞 28,262 → 18,272 token（−35%）。
+- 修 3：每個會話的快取狀態 ~582 MiB（~20k token），--cache-ram 1024 只放得下一個；兩個會話交替就互相踢掉。改 2048。實測（llama API，兩個 4.7k token 提示詞 A→B→A）：回到 A 2.8 s，cache_n 4719。
+- 改後同任務實測：同一會話內前綴穩定（只往後加、沒有 acp 標籤）；仍出現的整段重讀是使用者的「幫我打開line」會話在中間插隊（改 cache-ram 之前）。

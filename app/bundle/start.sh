@@ -4,10 +4,12 @@
 R="$(cd "$(dirname "$0")" && pwd)"
 S="$HOME/Library/Application Support/Qwen4"
 L="$S/logs"
+# --cache-ram: one dsh conversation's saved state is ~600 MiB at 20k tokens, so 2048 keeps ~3 of them and
+# switching conversations need not re-read a whole prompt.
 # the app's 模式 menu writes $S/mode; LLAMA_FLAGS from the environment wins over it
 if [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = light ]; then
   export LLAMA_MOE_CACHE_DIRECT_IO=1
-  LLAMA_FLAGS='-ngl 99 -cmoe --moe-cache-mib 2048 -ctk q8_0 -ctv q8_0 --cache-ram 1024'
+  LLAMA_FLAGS='-ngl 99 -cmoe --moe-cache-mib 2048 -ctk q8_0 -ctv q8_0 --cache-ram 2048'
 fi
 "$R/stop.sh" >/dev/null 2>&1
 for port in 8091 8092 8093; do
@@ -16,7 +18,7 @@ done
 mkdir -p "$L"
 nohup "$R/engine/llama-server" -m "$R/models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf" \
   --ple "$R/models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file" --host 127.0.0.1 --port 8091 \
-  -c "${CTX:-65536}" -np 1 ${LLAMA_FLAGS:---cache-ram 1024} > "$L/llama.log" 2>&1 &
+  -c "${CTX:-65536}" -np 1 ${LLAMA_FLAGS:---cache-ram 2048} > "$L/llama.log" 2>&1 &
 echo $! > "$L/llama.pid"
 i=0
 until curl -sf http://127.0.0.1:8091/health >/dev/null 2>&1; do
@@ -39,7 +41,7 @@ done
 mkdir -p "$HOME/Qwen4-workspace" && cd "$HOME/Qwen4-workspace" || exit 1
 rm -f "$L/dsh-web.url"
 # full access: the agent operates this Mac (bash anywhere, apps) without asking per command; the UI can switch it back
-DSH_PERMISSION_MODE=danger-full-access nohup "$R/dsh.sh" web --no-open --host 127.0.0.1 --port 8093 > "$L/dsh-web.log" 2>&1 &
+DSH_PERMISSION_MODE=danger-full-access nohup "$R/dsh.sh" --profile web --patch "$R/web.patch.yml" --no-open --host 127.0.0.1 --port 8093 > "$L/dsh-web.log" 2>&1 &
 echo $! > "$L/dsh-web.pid"
 i=0
 until sed -n 's/^dsh web: //p' "$L/dsh-web.log" | grep -q .; do

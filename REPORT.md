@@ -310,8 +310,8 @@ cd 你的專案 && dsh headless --permission-mode workspace-write --approval-pol
 ```
 
 - 換配置（第二輪）：
-  - 最快，全放 GPU：`LLAMA_FLAGS='--cache-ram 1024' ./start.sh`
-  - 硬上限，稠密層放 GPU 加 N MiB 專家快取：`LLAMA_MOE_CACHE_DIRECT_IO=1 LLAMA_FLAGS='-ngl 99 -cmoe --moe-cache-mib 2048 -ctk q8_0 -ctv q8_0 --cache-ram 1024' ./start.sh`
+  - 最快，全放 GPU：`LLAMA_FLAGS='--cache-ram 2048' ./start.sh`
+  - 硬上限，稠密層放 GPU 加 N MiB 專家快取：`LLAMA_MOE_CACHE_DIRECT_IO=1 LLAMA_FLAGS='-ngl 99 -cmoe --moe-cache-mib 2048 -ctk q8_0 -ctv q8_0 --cache-ram 2048' ./start.sh`
 - 第二輪的量測：`ladder/ladder.py`（階梯）、`ladder/steady.sh 標籤 '旗標'`（穩態速度）、`ladder/ppl.sh 標籤 批次 旗標`（perplexity）、`ladder/replay.py ladder/out/code.trace`（重放）、`ladder/census.py 檔案`（位元組帳）。
 - 重跑量測：`./measure.sh 標籤 [llama-server 旗標]`。
 - 重跑實測：`cd eval && python3 run_agentic.py 標籤`、`python3 run_single.py http://127.0.0.1:8092 swift-qwen4 graded/out.jsonl`。

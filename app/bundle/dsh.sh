@@ -9,10 +9,20 @@ if [ ! -d "$S/dsh-home" ]; then      # first run: the profile and the plugin's c
   sed -i '' "s|@S@|$S|g" "$S"/dsh-home/profiles/headless/node_modules/.modules.yaml \
     "$S"/dsh-home/profiles/headless/node_modules/.pnpm-workspace-state-v1.json
 fi
-# the web profile is the headless one (local model, billion-context) with dsh's browser UI in place of headless
+# the web profile is the headless one (local model) with dsh's browser UI in place of headless, and without
+# billion-context: it renumbers its message tags mid-conversation, and llama.cpp then re-reads the whole prompt
 P="$S/dsh-home/profiles"
 if [ ! -d "$P/web" ]; then
-  cp -Rc "$P/headless" "$P/web" && sed -i '' 's/dsh-profile-headless/dsh-profile-web/; s|"@deepseek-ai/dsh-headless"|"@deepseek-ai/dsh-web-app"|' "$P/web/package.json" || exit 1
+  cp -Rc "$P/headless" "$P/web" || exit 1
+fi
+if grep -q billion-context "$P/web/package.json"; then
+  cat > "$P/web/package.json" <<'EOF' || exit 1
+{
+  "name": "dsh-profile-web",
+  "private": true,
+  "dsh": { "profile": { "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"] } }
+}
+EOF
 fi
 # the plugin is registered as three links into the app, and the app may have been moved
 for l in bundle:dsh-native-client gate:dsh-compaction-gate index:dsh-native; do
