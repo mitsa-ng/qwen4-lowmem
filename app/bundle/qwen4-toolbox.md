@@ -14,7 +14,7 @@ Bash has full access, with no sandbox and no approval prompt. That is why you mu
 
 | Want | Do |
 |---|---|
-| Open an app, file or URL | `open -a "Safari" https://example.com`, `open ~/Desktop/file.pdf` |
+| Open an app, file or URL | bash: `open -a "LINE"`, `open -a "Safari" https://example.com`, `open ~/Desktop/file.pdf`. Do this instead of `cua_run_code` when the task is only to open something: cua first asks the user to approve the app. |
 | Control an app that has AppleScript | `osascript -e 'tell application "Music" to play'` |
 | Show a notification | `osascript -e 'display notification "done" with title "Qwen4"'` |
 | Click, type or read an app's window | `cua_run_code`. Read the window's accessibility tree, then act on element IDs from that tree. Do not take screenshots: you cannot read them. |

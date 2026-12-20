@@ -95,3 +95,9 @@
       - id: tool-plugin-market
         name: '@deepseek-ai/dsh-plugin-market/tools'
         disabled: true
+
+# Computer Use asks the user to approve each app; the local model takes minutes, so the user may not be watching
+# when the card appears. Wait for their answer instead of expiring after 30 s.
+- id: ui-cua
+  config:
+    approvalTimeoutMs: false

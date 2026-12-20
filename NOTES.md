@@ -142,3 +142,4 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - 修 2：`web.patch.yml` 用完整 standard preset 去掉 schedule/goal/subagent/workflow/cordis_inspect/plugin_manager（patch 會整個取代 row 的 config，不是依 id 合併）。工具 39 → 17，新會話提示詞 28,262 → 18,272 token（−35%）。
 - 修 3：每個會話的快取狀態 ~582 MiB（~20k token），--cache-ram 1024 只放得下一個；兩個會話交替就互相踢掉。改 2048。實測（llama API，兩個 4.7k token 提示詞 A→B→A）：回到 A 2.8 s，cache_n 4719。
 - 改後同任務實測：同一會話內前綴穩定（只往後加、沒有 acp 標籤）；仍出現的整段重讀是使用者的「幫我打開line」會話在中間插隊（改 cache-ram 之前）。
+- 「幫我打開line」失敗是我造成的：cua.getApp 先跳應用授權卡等使用者點，這時 llama 閒置，我以「llama 閒置」判斷可重啟，兩次重啟把授權問題中斷（ask_user_question aborted）。改：skill 說只是打開 App 用 `open -a`；web.patch.yml 設 ui-cua `approvalTimeoutMs: false`（授權卡不再 30 s 過期）。重送後：首次介紹卡＋LINE 授權卡（允許、未記住）→ 17:39:52 LINE 啟動。同會話後兩次請求命中快取（cached 24,171 / 24,438）。
