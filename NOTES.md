@@ -158,3 +158,8 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - gapcons 停掉時乾淨重測（每個配置新程序）：-ncmoe 21 -ub 512 生成 13.6、prompt 119；-ub 2048 生成 12.8–13.7、prompt 172–180；-ncmoe 18 -ub 2048 生成 14.1–16.0、prompt 127–218，wired 13.4（釘住約 10.9 GiB）；-ncmoe 16 生成 13.5–14.0，沒有更好。一半模式改成 -ncmoe 18。
 - 舊的引擎程序在 gapcons 擠壓期間被壓縮了 2.7 GB，之後即使 gapcons 停了也只有 6–13 tok/s：記憶體被擠過後要重開引擎。
 - 23:41 使用者在 gapcons 的 thread 自己說「繼續」，gapcons 回來後同配置只剩 1.5–1.8 tok/s。兩者不能同時快。
+- 12 GiB 內 20 tok/s：MoE 快取每層每 token 都 ggml_backend_synchronize（llama-moe-cache.cpp），97.5% 命中也只有 6.5 tok/s，走不通。改用較小的權重全放 GPU。
+- 安靜機器（gapcons 跑完）實測，全放 GPU，-ub 2048：IQ2_XXS 21.1–22.5 tok/s、釘住 12.1 GiB；GSQ-RCO-IQ2_S 21.7–22.2、12.9；IQ3_S 21.4–21.8、15.7。2-bit 沒有比較快，只是比較小。
+- perplexity（ladder/ppl.sh，同一段 3,072 tokens）：IQ3_S 2.881、GSQ-RCO-IQ2_S 2.946（+2.2%）、IQ2_XXS 3.026（+5.0%）。官方 KLD：IQ2_XXS 0.353、IQ3_S 0.096。
+- 壓到 12 GiB：IQ2_XXS -c 65536 -ub 1024 釘住 11.7 GiB、21.0–22.2 tok/s；IQ2_S -ub 1024 12.5，-c 32768 12.2–12.4，都超過。一半模式改為 IQ2_XXS 全 GPU，選單叫「12 GiB」。
+- App 內 dsh 實測：「2 的 100 次方各位數字和」冷讀 11,288 tokens 213 tok/s，生成 21.7–21.9 tok/s，整輪 1 分 5 秒，答 115。

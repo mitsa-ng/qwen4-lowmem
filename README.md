@@ -28,6 +28,8 @@ cat Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf.part-* > Swift-Qwen4-35B-A3B-GSQ-RCO-
 cat Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file.part-* > Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file
 shasum -a 256 -c SHA256SUMS.parts      # 檢查兩個合併後的檔案
 rm *.part-*
+# 「12 GiB」模式用的 2-bit 檔（11.06 GiB，不在 release 裡）：
+curl -LO https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF/resolve/main/IQ2_XXS/Swift-Qwen4-35B-A3B-IQ2_XXS-00001-of-00002.gguf
 ```
 
 ## App
@@ -37,7 +39,7 @@ release `app` 有 `Qwen4-app-without-models.tar.gz`：引擎、Python＋basalt�
 ```sh
 gh release download app -p '*.tar.gz' && tar -xzf Qwen4-app-without-models.tar.gz
 mkdir -p Qwen4.app/Contents/Resources/models
-cp -c models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file Qwen4.app/Contents/Resources/models/
+cp -c models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf models/Swift-Qwen4-35B-A3B-IQ2_XXS-00001-of-00002.gguf models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file Qwen4.app/Contents/Resources/models/
 codesign --force -s - Qwen4.app && open Qwen4.app
 ```
 

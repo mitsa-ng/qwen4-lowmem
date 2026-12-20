@@ -11,16 +11,16 @@ if [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = light ]; then
   export LLAMA_MOE_CACHE_DIRECT_IO=1
   LLAMA_FLAGS='-ngl 99 -cmoe --moe-cache-mib 2048 -ctk q8_0 -ctv q8_0 --cache-ram 2048'
 elif [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = half ]; then
-  # experts of the first 18 layers run on the CPU from the page cache (not pinned): ~11 GiB pinned, 14-16 tok/s;
-  # -ub 2048 ships those experts to the GPU once per 2048 prompt tokens instead of 512: prompt reading ~2.5x
-  LLAMA_FLAGS='-ngl 99 -ncmoe 18 -ub 2048 -b 2048 -ctk q8_0 -ctv q8_0 --cache-ram 2048'
+  # the 2-bit file all on the GPU: 11.7 GiB pinned, 21-22 tok/s, perplexity +5% against the 3-bit file (NOTES.md)
+  MODEL=Swift-Qwen4-35B-A3B-IQ2_XXS-00001-of-00002.gguf
+  LLAMA_FLAGS='-ngl 99 -ub 1024 -b 1024 -ctk q8_0 -ctv q8_0 --cache-ram 2048'
 fi
 "$R/stop.sh" >/dev/null 2>&1
 for port in 8091 8092 8093; do
   curl -s -m 2 -o /dev/null "http://127.0.0.1:$port/" && { echo "port $port is still in use by another program; quit it and reopen Qwen4"; exit 1; }
 done
 mkdir -p "$L"
-nohup "$R/engine/llama-server" -m "$R/models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf" \
+nohup "$R/engine/llama-server" -m "$R/models/${MODEL:-Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf}" \
   --ple "$R/models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file" --host 127.0.0.1 --port 8091 \
   -c "${CTX:-65536}" -np 1 ${LLAMA_FLAGS:---cache-ram 2048} > "$L/llama.log" 2>&1 &
 echo $! > "$L/llama.pid"
