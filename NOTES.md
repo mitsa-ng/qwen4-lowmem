@@ -151,3 +151,5 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - 停掉 Kiri VM 與 gapcons 後（使用者要求），省記憶體模式：prompt 105–117 tok/s，生成 5.9–6.2。
 - 切到最快模式（全放 GPU）：bench prompt 241–244 tok/s，生成 21.6–21.8；wired 18.7 GiB，swap 2.4–2.7 GB。dsh 新對話「2 的 100 次方各位數字和」：冷讀 11,288 tokens 56 s（216 tok/s），整輪 1 分 1 秒，答 115。之前同題 6 分 50 秒。
 - 切模式後 dsh 換 token，App 停在登入頁：sessionStorage.q4 只允許整個 session 重載一次。改成登入成功就清掉旗標。
+- 「一半」模式（-ngl 99 -ncmoe 21：前 21 層的專家在 CPU 從 page cache 算，不釘住）：乾淨時 bench prompt 156–193、生成 15.1–16.5 tok/s，wired 11.8 GiB（基線 2.6）。-ncmoe 14：17–18 tok/s，wired 14.0。6 GiB 專家快取：生成 6.7，不划算。
+- App 裝上一半模式後，另一個 thread 又跑起 gapcons（--smoke，4.4 GB，用 GPU），同配置只剩 6.9–7.3 tok/s、wired 16 GiB。

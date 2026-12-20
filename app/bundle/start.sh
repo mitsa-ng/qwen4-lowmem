@@ -10,6 +10,9 @@ L="$S/logs"
 if [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = light ]; then
   export LLAMA_MOE_CACHE_DIRECT_IO=1
   LLAMA_FLAGS='-ngl 99 -cmoe --moe-cache-mib 2048 -ctk q8_0 -ctv q8_0 --cache-ram 2048'
+elif [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = half ]; then
+  # experts of the first 21 layers run on the CPU from the page cache (not pinned): ~9 GiB pinned, 15-16 tok/s
+  LLAMA_FLAGS='-ngl 99 -ncmoe 21 -ctk q8_0 -ctv q8_0 --cache-ram 2048'
 fi
 "$R/stop.sh" >/dev/null 2>&1
 for port in 8091 8092 8093; do

@@ -16,7 +16,7 @@ fn state() -> PathBuf {
     PathBuf::from(std::env::var("HOME").expect("HOME")).join("Library/Application Support/Qwen4")
 }
 
-// "fast" (default) or "light"; start.sh reads it
+// "fast" (default), "half" or "light"; start.sh reads it
 fn mode_file() -> PathBuf {
     state().join("mode")
 }
@@ -27,8 +27,8 @@ fn dsh_url() -> String {
 }
 
 fn boot(win: WebviewWindow) {
-    let light = std::fs::read_to_string(mode_file()).map(|m| m.trim() == "light").unwrap_or(false);
-    let _ = win.set_title(if light { "Qwen4（省記憶體）" } else { "Qwen4（最快）" });
+    let mode = std::fs::read_to_string(mode_file()).unwrap_or_default();
+    let _ = win.set_title(match mode.trim() { "light" => "Qwen4（省記憶體）", "half" => "Qwen4（一半）", _ => "Qwen4（最快）" });
     thread::spawn(move || {
         // start.sh stops a running stack first, then returns once llama.cpp, basalt and dsh web answer, or prints why it gave up
         match Command::new(res().join("start.sh")).output() {
@@ -60,8 +60,9 @@ fn main() {
             menu.append(&Submenu::with_items(app, "頁面", true, &[&agent, &chat])?)?;
             // numbers are this machine's measurements (REPORT.md)
             let fast = MenuItem::with_id(app, "fast", "最快：全放 GPU（約 15 GiB，約 20 tok/s）", true, None::<&str>)?;
+            let half = MenuItem::with_id(app, "half", "一半：一半專家放 GPU（釘住約 9 GiB，約 16 tok/s）", true, None::<&str>)?;
             let light = MenuItem::with_id(app, "light", "省記憶體：2 GiB 專家快取（約 5.6 GiB，約 5 tok/s）", true, None::<&str>)?;
-            menu.append(&Submenu::with_items(app, "模式", true, &[&fast, &light])?)?;
+            menu.append(&Submenu::with_items(app, "模式", true, &[&fast, &half, &light])?)?;
             Ok(menu)
         })
         .on_menu_event(|app, event| {
@@ -71,7 +72,7 @@ fn main() {
                 let _ = win.navigate(Url::parse(PAGE).unwrap());
             } else if id == "agent" {
                 let _ = win.navigate(Url::parse(&dsh_url()).unwrap());
-            } else if id == "fast" || id == "light" {
+            } else if id == "fast" || id == "half" || id == "light" {
                 let file = mode_file();
                 let _ = std::fs::create_dir_all(file.parent().unwrap());
                 let _ = std::fs::write(file, id);
