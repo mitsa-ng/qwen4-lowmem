@@ -83,7 +83,8 @@ fn main() {
             // the token URL sets dsh's SameSite=Strict cookie, but the redirect that follows started from this app's own
             // page, so WebKit leaves the cookie off and dsh shows its login form; one reload from dsh's own origin sends it
             if payload.event() == PageLoadEvent::Finished && payload.url().as_str().starts_with(DSH) {
-                let _ = webview.eval("if (document.getElementById('token-form') && !sessionStorage.q4) { sessionStorage.q4 = 1; location.replace('/'); }");
+                // the flag is cleared once logged in, so a mode switch (dsh restarts with a new token) gets its reload too
+                let _ = webview.eval("if (!document.getElementById('token-form')) delete sessionStorage.q4; else if (!sessionStorage.q4) { sessionStorage.q4 = 1; location.replace('/'); }");
             }
             // basalt's page opens on its console; open its chat drawer
             if payload.event() == PageLoadEvent::Finished && payload.url().as_str().starts_with(PAGE) {

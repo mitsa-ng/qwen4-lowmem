@@ -148,3 +148,6 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - dsh 的 skill-filesystem 預設掃 ~/.agents/skills（98 個給其他 agent 的 skill，30.6k chars）。web.patch.yml 設 agentsHome=$DSH_HOME 後剩 7 個（3.4k chars）。新對話 prompt 18,272 → 11,271 tokens（實測）。
 - 專家快取 2048 vs 4096 A/B（3,103 token prompt，160 生成，同一時段）：prompt 26/20 vs 16/12 tok/s，生成 2.1/1.9 vs 2.1/2.2。4096 沒變快，維持 2048。
 - 這段時間的慢主要不是 App：一個 2 天的 VM 佔約 14 GB（3.7G＋10G 壓縮），gapcons.py --ablate 佔 4.5→7.7 GB。prefill 從平常 73 掉到 17–40 tok/s，生成 1.5–2.6。沒有動這兩個程序。
+- 停掉 Kiri VM 與 gapcons 後（使用者要求），省記憶體模式：prompt 105–117 tok/s，生成 5.9–6.2。
+- 切到最快模式（全放 GPU）：bench prompt 241–244 tok/s，生成 21.6–21.8；wired 18.7 GiB，swap 2.4–2.7 GB。dsh 新對話「2 的 100 次方各位數字和」：冷讀 11,288 tokens 56 s（216 tok/s），整輪 1 分 1 秒，答 115。之前同題 6 分 50 秒。
+- 切模式後 dsh 換 token，App 停在登入頁：sessionStorage.q4 只允許整個 session 重載一次。改成登入成功就清掉旗標。
