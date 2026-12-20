@@ -10,6 +10,9 @@ if [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = light ]; then
   LLAMA_FLAGS='-ngl 99 -cmoe --moe-cache-mib 2048 -ctk q8_0 -ctv q8_0 --cache-ram 1024'
 fi
 "$R/stop.sh" >/dev/null 2>&1
+for port in 8091 8092 8093; do
+  curl -s -m 2 -o /dev/null "http://127.0.0.1:$port/" && { echo "port $port is still in use by another program; quit it and reopen Qwen4"; exit 1; }
+done
 mkdir -p "$L"
 nohup "$R/engine/llama-server" -m "$R/models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf" \
   --ple "$R/models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file" --host 127.0.0.1 --port 8091 \

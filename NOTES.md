@@ -125,3 +125,4 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - 頁面 → Agent（⌘2）：Rust 以 `dsh.sh headless --json` 跑任務，逐行 eval 到 dist/agent.html；session id 帶到下一句。移除 agent.command（Terminal）。
 - 實測（省記憶體）：fib.py 任務 440 s，回 832040；追問檔名 ~40 s，輸入 258 tokens；停止後 dsh 結束，llama 20 s 內停止處理。
 - 使用者指出自寫的 agent.html 不是 DeepSeek Harness。改成 App 啟動 `dsh web`（:8093，profile web = headless 複製＋dsh-web-app bundle），視窗直接開它。token 網址 303 後 WebKit 不帶 SameSite=Strict cookie，載入後若見登入表單就從 dsh 自己的頁面重新載入一次。stop.sh 也結束 billion-context 常駐程序（:18787）。實測：2^100 各位數字和 → 115，6 分 50 秒。
+- 14:14 使用者重開 App 時，舊 llama-server 還在取消任務、佔著 8091，新的 bind 失敗退出；start.sh 的 health 打到即將退出的舊程序，回報就緒，之後 8091 沒人。修：stop.sh 等程序真的結束（最多 20 s，再 kill -9）；start.sh 啟動前檢查 8091–8093 沒被佔。重現（忙碌中退出、立刻重開）：25 s 就緒，20 s 後仍在，0 次 bind 失敗。
