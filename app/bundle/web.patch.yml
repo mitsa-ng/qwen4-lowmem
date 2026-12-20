@@ -35,6 +35,8 @@
       - id: skill-filesystem
         name: '@deepseek-ai/dsh-skill-filesystem'
         config:
+          # not ~/.agents: its ~100 skills for other agents were 30k chars (~8k tokens) of every new conversation
+          agentsHome: !!js process.env.DSH_HOME
           customSkillDirs:
             - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(new URL('dsh/lib/bin.js', baseUrl)).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
       - id: tool-skill

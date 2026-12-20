@@ -143,3 +143,8 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - 修 3：每個會話的快取狀態 ~582 MiB（~20k token），--cache-ram 1024 只放得下一個；兩個會話交替就互相踢掉。改 2048。實測（llama API，兩個 4.7k token 提示詞 A→B→A）：回到 A 2.8 s，cache_n 4719。
 - 改後同任務實測：同一會話內前綴穩定（只往後加、沒有 acp 標籤）；仍出現的整段重讀是使用者的「幫我打開line」會話在中間插隊（改 cache-ram 之前）。
 - 「幫我打開line」失敗是我造成的：cua.getApp 先跳應用授權卡等使用者點，這時 llama 閒置，我以「llama 閒置」判斷可重啟，兩次重啟把授權問題中斷（ask_user_question aborted）。改：skill 說只是打開 App 用 `open -a`；web.patch.yml 設 ui-cua `approvalTimeoutMs: false`（授權卡不再 30 s 過期）。重送後：首次介紹卡＋LINE 授權卡（允許、未記住）→ 17:39:52 LINE 啟動。同會話後兩次請求命中快取（cached 24,171 / 24,438）。
+
+## 第八輪（12-20）執行效率
+- dsh 的 skill-filesystem 預設掃 ~/.agents/skills（98 個給其他 agent 的 skill，30.6k chars）。web.patch.yml 設 agentsHome=$DSH_HOME 後剩 7 個（3.4k chars）。新對話 prompt 18,272 → 11,271 tokens（實測）。
+- 專家快取 2048 vs 4096 A/B（3,103 token prompt，160 生成，同一時段）：prompt 26/20 vs 16/12 tok/s，生成 2.1/1.9 vs 2.1/2.2。4096 沒變快，維持 2048。
+- 這段時間的慢主要不是 App：一個 2 天的 VM 佔約 14 GB（3.7G＋10G 壓縮），gapcons.py --ablate 佔 4.5→7.7 GB。prefill 從平常 73 掉到 17–40 tok/s，生成 1.5–2.6。沒有動這兩個程序。
