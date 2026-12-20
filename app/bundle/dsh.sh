@@ -18,7 +18,9 @@ fi
 for l in bundle:dsh-native-client gate:dsh-compaction-gate index:dsh-native; do
   ln -sf "$R/bili/node_modules/billion-context/dist/agent/${l#*:}.js" "$S/dsh-home/node_modules/billion-context/${l%%:*}.js"
 done
+# the toolbox skill tells the model about websearch and askmodel, which sit next to this script
+mkdir -p "$S/dsh-home/skills" && ln -sf "$R/qwen4-toolbox.md" "$S/dsh-home/skills/"
 export DSH_HOME="$S/dsh-home" BASALT_API_KEY=local
 export XDG_CONFIG_HOME="$S/xdg/config" XDG_DATA_HOME="$S/xdg/data" XDG_STATE_HOME="$S/xdg/state"
-export PATH="$R/node/bin:$R/bili/node_modules/.bin:$PATH"
+export PATH="$R/node/bin:$R/bili/node_modules/.bin:$PATH:$R"
 exec "$R/node/bin/node" "$R/dsh/lib/bin.js" "$@"

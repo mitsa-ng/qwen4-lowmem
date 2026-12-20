@@ -126,3 +126,11 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - 實測（省記憶體）：fib.py 任務 440 s，回 832040；追問檔名 ~40 s，輸入 258 tokens；停止後 dsh 結束，llama 20 s 內停止處理。
 - 使用者指出自寫的 agent.html 不是 DeepSeek Harness。改成 App 啟動 `dsh web`（:8093，profile web = headless 複製＋dsh-web-app bundle），視窗直接開它。token 網址 303 後 WebKit 不帶 SameSite=Strict cookie，載入後若見登入表單就從 dsh 自己的頁面重新載入一次。stop.sh 也結束 billion-context 常駐程序（:18787）。實測：2^100 各位數字和 → 115，6 分 50 秒。
 - 14:14 使用者重開 App 時，舊 llama-server 還在取消任務、佔著 8091，新的 bind 失敗退出；start.sh 的 health 打到即將退出的舊程序，回報就緒，之後 8091 沒人。修：stop.sh 等程序真的結束（最多 20 s，再 kill -9）；start.sh 啟動前檢查 8091–8093 沒被佔。重現（忙碌中退出、立刻重開）：25 s 就緒，20 s 後仍在，0 次 bind 失敗。
+
+## 第六輪：讓 agent 操作電腦、上網、找免費模型（2026-12-20）
+- dsh 本來就有 Computer Use（`cua_run_code`，helper `com.deepseek.harness.computer-use` 已有輔助使用權限）；模型只吃文字，只能讀 AX 樹、不能看截圖。
+- start.sh 用 `DSH_PERMISSION_MODE=danger-full-access` 起 dsh web：新會話預設完全權限、不問。
+- `websearch`：DuckDuckGo lite，連打會被擋，退 Bing RSS（Bing RSS 忽略中文字，skill 叫模型用英文查）。
+- `askmodel`：清掉 app 的 DSH_HOME/XDG 後跑使用者自己的 `dsh --profile headless`（z.ai GLM 預設；`provider/model` → NVIDIA 免費路由）。實測 2–3 s 回答。
+- skill `qwen4-toolbox.md`（dsh.sh 連到 `$DSH_HOME/skills`）：操作電腦、上網來源、任務→工具表、免費模型（askmodel＋公開免費 API 表）、使用者給的 SmolSwarm-9B / Fable-Kawaii-3D-ThreeJS / Cactus mirage。
+- 實測（App 內新會話，省記憶體）：模型自己載入 qwen4-toolbox，websearch 給出 huggingface.co/prithivMLmods/SmolSwarm-9B-GGUF，askmodel（GLM）一句話介紹 llama.cpp，osascript 通知 exit 0；15:58 送出、16:17 完成，3 步。每輪 ~31k token 提示詞在快取不中時要全部重讀（~73 tok/s，約 7 分鐘）。

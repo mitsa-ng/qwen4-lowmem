@@ -38,7 +38,8 @@ done
 # DeepSeek Harness' own browser UI, on the same model; it prints its login URL (with a token) once it listens
 mkdir -p "$HOME/Qwen4-workspace" && cd "$HOME/Qwen4-workspace" || exit 1
 rm -f "$L/dsh-web.url"
-nohup "$R/dsh.sh" web --no-open --host 127.0.0.1 --port 8093 > "$L/dsh-web.log" 2>&1 &
+# full access: the agent operates this Mac (bash anywhere, apps) without asking per command; the UI can switch it back
+DSH_PERMISSION_MODE=danger-full-access nohup "$R/dsh.sh" web --no-open --host 127.0.0.1 --port 8093 > "$L/dsh-web.log" 2>&1 &
 echo $! > "$L/dsh-web.pid"
 i=0
 until sed -n 's/^dsh web: //p' "$L/dsh-web.log" | grep -q .; do

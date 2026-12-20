@@ -1,0 +1,22 @@
+#!/bin/sh
+# usage: askmodel [provider/model] "task"  — hand a task to a free cloud model and print its answer.
+# Goes through the user's own dsh install (~/.dsh), which holds the routes and saved keys; read-only, it edits nothing.
+# No model: that profile's default. A model id like nvidia/nemotron-3.5-lightning-30b-a3b: the NVIDIA free route.
+[ $# -gt 0 ] || { echo 'usage: askmodel [provider/model] "task"   (list models: askmodel ls-models)' >&2; exit 2; }
+# this app's dsh points these at its own home; the user's dsh must see its own
+unset DSH_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME BASALT_API_KEY
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+command -v dsh >/dev/null || { echo "no dsh on this Mac: use a public free API instead (skill qwen4-toolbox, section 4)" >&2; exit 1; }
+if [ "$1" = ls-models ]; then
+  "$(dirname "$0")/python/bin/python3.13" -I -c 'import json,sys;print("\n".join(json.load(open(sys.argv[1]))["models"]))' "$HOME/.dsh/nvidia-free/models.json"
+  exit
+fi
+if [ $# -gt 1 ]; then
+  p=$(mktemp -t askmodel) || exit 1
+  trap 'rm -f "$p"' EXIT
+  printf -- "- id: agent-default-model\n  name: '@deepseek-ai/dsh-agent-default-model'\n  config:\n    provider: nvidia\n    model: %s\n" "$1" > "$p"
+  shift
+  dsh --profile headless --patch "$p" --approval-policy never "$*" 2>/dev/null
+else
+  dsh --profile headless --approval-policy never "$*" 2>/dev/null
+fi
