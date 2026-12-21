@@ -11,3 +11,5 @@ iq4xs-cache2048-b512	batch=512	PPL = 2.8418 +/- 0.12548
 q2cmp-IQ2_XXS-00001-of-00002	batch=512	PPL = 3.0262 +/- 0.14061	
 q2cmp-GSQ-RCO-IQ2_S	batch=512	PPL = 2.9455 +/- 0.13385	
 q2cmp-GSQ-RCO-IQ3_S	batch=512	PPL = 2.8809 +/- 0.12715	
+kv-q8-xxs	batch=512	PPL = 3.0262 +/- 0.14061	
+kv-q4-xxs	batch=512	PPL = 3.0691 +/- 0.14373	
