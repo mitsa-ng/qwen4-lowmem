@@ -34,6 +34,8 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 EOF
 
 cp -c models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf models/Swift-Qwen4-35B-A3B-IQ2_XXS-00001-of-00002.gguf models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file "$R/models/"
+mkdir -p "$R/models/coder"
+cp -c models/coder/*.gguf "$R/models/coder/"
 cp -Rc tok/tokenizer "$R/tok/"
 cp app/bundle/* "$R/"
 

@@ -170,3 +170,8 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - 第 2 次（加 basalt --fit-max-tokens）：摺疊 3 次，讀到第 504 行時一步從 29.7k 跳到 75.4k，prompt 本身超過視窗，400。
 - 12 GiB 模式改 128k context：q8 KV 釘住 12.87 GiB（超過），q4 KV 12.12，q4 KV 加 -ub 512 11.82 GiB，速度不變（22 tok/s、prompt 224）。vmmap：引擎常駐共 11.6 GiB（權重 10.4、Metal shared 0.97、malloc 0.16）。q4 KV 的 perplexity 3.026→3.069（+1.4%）。--cache-ram 0（主機記憶體也算在上限內）。start.sh 依模式把 context 寫進 dsh 的 contextWindow 與 bili 的 context。
 - 第 3 次（128k）：成功，18 分鐘，三題全對。prompt 19.7k→81k→89.7k，摺疊一次省 64k→21.7k，讀完 37k。
+- 寫代碼模型：Abiray/Qwen3.8-Flash-Next-Orca-Abliterated-GSQ-RCO-Coder-GGUF IQ1_M（ISTA Coder 剪到 256/512 專家，拒答方向烘進權重，stock llama.cpp 可用；README：對原版 KL 0.004、程式碼 PPL +1.4%）。shard 2（n-gram 表）與 alesha-pro 版同一檔（SHA 相同）。alesha-pro 版要 Strata 的 projection 模式才無審查，不用。
+- 結構：專家 23.42 GiB、dense 3.57、embed/output 0.80；48 層 × 256 專家，每 token 10 個。
+- 12 GiB 內：-cmoe＋專家快取＋direct I/O，-c 32768 q4 KV：5 GiB 快取 釘住 8.45 GiB、常駐 7.4，prompt 31–35、生成 1.3–1.6 tok/s；6 GiB 快取 1.4–1.5，沒有更快（每層每 token 同步的上限）。
+- 經 basalt 實測（寫代碼模式，-c 65536）：is_prime 正確，255 tokens 162 秒；port scanner 直接給程式，不拒答，131 秒。和 Qwen4 同一個 tokenizer（vocab 248,320），basalt 照常用。
+- App 視窗頂端加一條列：模式下拉（最快／12 GiB／省記憶體／寫代碼）、選了不同模式才出現「套用（會重啟模型）」、Agent／聊天切頁。按鈕導向 qwen4://mode/… 或 qwen4://page/…，由 Rust 的 on_navigation 外掛攔下來執行。實測：切頁、切到寫代碼都成功。
