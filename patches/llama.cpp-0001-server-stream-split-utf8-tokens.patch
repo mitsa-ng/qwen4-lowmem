@@ -1,0 +1,53 @@
+From 553d2f8fe028ff0b37aa3caf0935a3e83e9f897d Mon Sep 17 00:00:00 2001
+From: Nati <yczmzdbrwq@privaterelay.appleid.com>
+Date: Mon, 21 Dec 2026 20:02:05 +0800
+Subject: [PATCH] server: stream every token since the last chunk with
+ return_tokens
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A token that ends inside a UTF-8 character sends no chunk, and the next chunk carried only its own
+token, so a client decoding the token ids (basalt) lost the first bytes: 彙 (e5 bd + 99) became U+FFFD.
+---
+ tools/server/server-context.cpp | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 7907794..4d1c8a0 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -345,6 +345,7 @@ struct server_slot {
+     std::string  debug_generated_text;
+     llama_tokens generated_tokens;
+     size_t n_sent_text = 0; // number of sent text character (i.e. handle partial UTF-8 on streaming)
++    size_t n_sent_tokens = 0; // generated_tokens already streamed: a token that ends inside a UTF-8 character sends no chunk
+ 
+     std::vector<completion_token_output> generated_token_probs;
+ 
+@@ -491,6 +492,7 @@ struct server_slot {
+             spec_ckpt.clear();
+         }
+         generated_tokens.clear();
++        n_sent_tokens = 0;
+         generated_token_probs.clear();
+         json_schema = json();
+ 
+@@ -2630,7 +2632,13 @@ private:
+             res->is_begin = true;
+         } else {
+             res->content = slot.generated.substr(slot.n_sent_text - tkn.text_to_send.size(), tkn.text_to_send.size());
+-            res->tokens.assign(1, tkn.tok);
++            // with return_tokens, every token since the last chunk: the ones held for a split UTF-8 character included
++            if (slot.task->params.return_tokens && slot.n_sent_tokens < slot.generated_tokens.size()) {
++                res->tokens.assign(slot.generated_tokens.begin() + slot.n_sent_tokens, slot.generated_tokens.end());
++                slot.n_sent_tokens = slot.generated_tokens.size();
++            } else {
++                res->tokens.assign(1, tkn.tok);
++            }
+         }
+ 
+         res->n_decoded             = slot.stats.n_gen;
+-- 
+2.54.0 (Apple Git-157)
+

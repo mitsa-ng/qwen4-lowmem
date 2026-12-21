@@ -185,3 +185,8 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - 寫代碼（快）模式：master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated（mradermacher i1-IQ2_S，21.65 GiB，n-gram 表在檔內、延遲讀取不釘住）。README 自報 HumanEval 92.7%、JBB-100 0 拒答。
   - 128k、-ub 512：生成 22.0–22.7 tok/s（安靜時）、prompt 214，釘住 12.11 GiB（超標）。-ub 256：12.03，19 tok/s。96k、-ub 512：11.73 GiB。背景有 ChatGPT/Codex/WindowServer 時 96k 與 128k 都是 18–20 tok/s。採用 96k。
   - 品質：merge_intervals 4/4 測試通過（5 秒）；port scanner 不拒答（15 秒），但 finally 底下縮排錯，程式跑不起來（2-bit 的小錯）。經 basalt 正常。
+
+## 第十輪（12-21）辦公 agent 測試與修正
+- work/agentbench/run.py：6 個 dsh headless 任務，各有自動檢查（檢查先用對／錯參考答案驗過）。寫代碼（快）模式第一輪：會議紀錄 ✅、讀網頁 ✅、Excel ❌（工作表名「�總」）、Word ❌（手寫 OOXML，命名空間錯、打不開）、PDF ❌（30 分鐘超時）、通訊錄 ❌（+886 轉換漏 0、少去重）。
+- 「彙」= token 95816（e5 bd）＋247（99）。直接打 llama-server 5/5 正確，經 basalt 3/3 變「�」。原因在 llama-server：串流時半個字元的 token 不送 chunk，下一個 chunk 的 tokens 只放自己的 token，95816 遺失，basalt 解 [247] 得 U+FFFD。修 tools/server/server-context.cpp：return_tokens 時送出上次以來全部 token（llama.cpp 553d2f8，patches/llama.cpp-0001-…）。伺服器程式在 libllama-server-impl.dylib，不在 llama-server 執行檔。修後經 basalt 0/3 壞、工具呼叫「彙總表」正確。
+- qwen4-toolbox 加「2a. Word, Excel and PDF files」：Word 用 pandoc、Excel 用 openpyxl、中文 PDF 用 reportlab MSung-Light，寫完必讀回檢查。

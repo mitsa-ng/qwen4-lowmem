@@ -1,6 +1,6 @@
 ---
 name: qwen4-toolbox
-description: Which tool, model or website to use for a task on this Mac. How to search the web with no API key, call free cloud models, operate apps and files, and find models or datasets on Hugging Face. Read it first when a task needs the internet, another model, a GUI app, or when you are unsure where to start.
+description: Which tool, model or website to use for a task on this Mac, and how to make Word, Excel and PDF files that open. How to search the web with no API key, call free cloud models, operate apps and files, and find models or datasets on Hugging Face. Read it first when a task needs the internet, another model, a GUI app, or when you are unsure where to start.
 ---
 
 # What you are
@@ -20,6 +20,19 @@ Bash has full access, with no sandbox and no approval prompt. That is why you mu
 | Click, type or read an app's window | `cua_run_code`. Read the window's accessibility tree, then act on element IDs from that tree. Do not take screenshots: you cannot read them. |
 | Clipboard | `pbpaste`, `echo hi \| pbcopy` |
 | System info | `sw_vers`, `system_profiler SPHardwareDataType`, `df -h`, `top -l 1 -n 10` |
+
+# 2a. Word, Excel and PDF files
+
+Never write Office XML or PDF bytes by hand: the file will not open. Use these, all installed here:
+
+| File | Make it with | Check it opens, and its text |
+|---|---|---|
+| Word `.docx` | Write Markdown (`#` title, `|` tables), then `pandoc report.md -o report.docx`. python-docx is not installed. | `textutil -convert txt -stdout report.docx` |
+| Excel `.xlsx` | `python3` with `openpyxl` (formulas are strings: `ws["B6"] = "=SUM(B2:B5)"`). | `python3 -c "import openpyxl; wb=openpyxl.load_workbook('f.xlsx'); print(wb.sheetnames); print([[c.value for c in r] for r in wb.active.iter_rows()])"` |
+| PDF with Chinese | `python3` with `reportlab`: `pdfmetrics.registerFont(UnicodeCIDFont("MSung-Light"))` and use that font name, so the text stays text. | `python3 -c "from pypdf import PdfReader; r=PdfReader('f.pdf'); print(len(r.pages)); print(r.pages[0].extract_text())"` |
+
+After writing any file, run its check and read the output. If a name or text shows `�`, a character came out broken:
+write that string again (for example with a `\u` escape, 彙 is `\u5f59`) and check again.
 
 # 2. Find answers on the internet
 
