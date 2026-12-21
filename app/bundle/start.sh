@@ -16,12 +16,14 @@ elif [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = half ]; then
   MODEL=Swift-Qwen4-35B-A3B-IQ2_XXS-00001-of-00002.gguf CTX=${CTX:-131072}
   LLAMA_FLAGS='-ngl 99 -ub 512 -b 512 -ctk q4_0 -ctv q4_0 --cache-ram 0'
 elif [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = code ]; then
-  # Qwen3.8-Flash-Next GSQ-RCO Coder, abliterated in its weights (Abiray), 27.8 GiB: dense layers and a 5 GiB expert
-  # cache on the GPU, the other experts read from the SSD with direct I/O. 8.5 GiB pinned, 1.3-1.6 tok/s (NOTES.md)
+  # Qwen3.8-Flash-Next GSQ-RCO Coder, abliterated in its weights (Abiray), 27.8 GiB: dense layers and a 3.5 GiB expert
+  # cache on the GPU, the other experts read from the SSD with direct I/O. --no-repack: repacking moved 8.6 GiB of
+  # experts into anonymous CPU memory that swapped under the cap and halved the speed. 256k context (36 of 48 layers
+  # keep no KV), 11.8 GiB pinned, 2.6-3 tok/s, prompt 62 tok/s (NOTES.md)
   export LLAMA_MOE_CACHE_DIRECT_IO=1
   MODEL=coder/Qwen3.8-Flash-Next-Orca-Abliterated-Coder-IQ1_M-00001-of-00002.gguf
-  PLE=coder/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf CTX=${CTX:-65536}
-  LLAMA_FLAGS='-ngl 99 -cmoe --moe-cache-mib 5120 -ub 512 -b 512 -ctk q4_0 -ctv q4_0 --cache-ram 0'
+  PLE=coder/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf CTX=${CTX:-262144}
+  LLAMA_FLAGS='-ngl 99 -cmoe --no-repack --moe-cache-mib 3584 -ub 1024 -b 1024 -ctk q4_0 -ctv q4_0 --cache-ram 0'
 fi
 # dsh and billion-context plan their compression against the context window: give them this mode's
 CTX=${CTX:-65536}

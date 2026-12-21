@@ -175,3 +175,9 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - 12 GiB 內：-cmoe＋專家快取＋direct I/O，-c 32768 q4 KV：5 GiB 快取 釘住 8.45 GiB、常駐 7.4，prompt 31–35、生成 1.3–1.6 tok/s；6 GiB 快取 1.4–1.5，沒有更快（每層每 token 同步的上限）。
 - 經 basalt 實測（寫代碼模式，-c 65536）：is_prime 正確，255 tokens 162 秒；port scanner 直接給程式，不拒答，131 秒。和 Qwen4 同一個 tokenizer（vocab 248,320），basalt 照常用。
 - App 視窗頂端加一條列：模式下拉（最快／12 GiB／省記憶體／寫代碼）、選了不同模式才出現「套用（會重啟模型）」、Agent／聊天切頁。按鈕導向 qwen4://mode/… 或 qwen4://page/…，由 Rust 的 on_navigation 外掛攔下來執行。實測：切頁、切到寫代碼都成功。
+- 寫代碼模式提速（目標 100 tok/s 物理上不可能：每 token 約 10B 參數，M2 100 GB/s；全放 GPU 的 3B Qwen4 才 22 tok/s）。實測：
+  - 推測解碼：ngram-mod 1.62（無增益）、ngram-cache 1.17（接受 9%）；SC117 的 MTP 檔架構是 qwen4exp-mtp（Strata 格式），這版 llama.cpp 載不進來。
+  - Flash Attention 被關掉：第 3 層起的稀疏注意力（indexer top_k 2048）在 Metal 沒有核心，換 q8/f16 KV 都一樣；生成速度看不出影響。
+  - 瓶頸：生成時 SSD 382 MB/s、13,064 IO/s、每次 29 KB。-lv 4 顯示 CPU_REPACK 8,775 MiB：repack 把 8.6 GiB 專家搬進匿名 CPU 記憶體，在 12 GiB 下被 swap，CPU 算的時候小塊換回來。只有 3.47 GiB 專家走 GPU 快取。
+  - --no-repack：23.42 GiB 專家全走 GPU 快取＋direct I/O，生成 1.6→3.2 tok/s（5 GiB 快取，但釘住 12.78 GiB 超標），IO 變 159 KB。7 GiB 快取 3.44（14.8 GiB）。
+  - 壓回 12 GiB：256k context（36/48 層是 SSM 無 KV），q4 KV。prompt 3,090 tokens：-ub 256 30.5 tok/s（11.63 GiB）、-ub 1024 62.1（3.5 GiB 快取，11.80）、-ub 2048 77.3（12.31 超標）。生成 2.5–3.0。採用 -ub 1024、3.5 GiB 快取。

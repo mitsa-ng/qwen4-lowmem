@@ -74,7 +74,7 @@ const BAR: &str = r#"(() => {
   const sel = document.createElement('select');
   sel.title = '模式';
   sel.style.cssText = 'font:inherit;color:inherit;background:#2a2a30;border:1px solid #555;border-radius:6px;padding:2px 4px';
-  [['fast', '最快 · 釘住約 16 GiB'], ['half', '12 GiB · 約 22 tok/s'], ['light', '省記憶體 · 約 6 GiB'], ['code', '寫代碼 · Qwen3.8 Coder 無審查 · 約 1.5 tok/s']]
+  [['fast', '最快 · 釘住約 16 GiB'], ['half', '12 GiB · 約 22 tok/s'], ['light', '省記憶體 · 約 6 GiB'], ['code', '寫代碼 · Qwen3.8 Coder 無審查 · 256k · 約 3 tok/s']]
     .forEach(([v, t]) => sel.add(new Option(t, v, false, v === cur)));
   const apply = btn('套用（會重啟模型）', '#', true);
   apply.style.display = 'none';
@@ -100,7 +100,7 @@ fn main() {
             let fast = MenuItem::with_id(app, "fast", "最快：全放 GPU（約 15 GiB，約 20 tok/s）", true, None::<&str>)?;
             let half = MenuItem::with_id(app, "half", "12 GiB：2-bit 全放 GPU（釘住約 11.7 GiB，約 21 tok/s）", true, None::<&str>)?;
             let light = MenuItem::with_id(app, "light", "省記憶體：2 GiB 專家快取（約 5.6 GiB，約 5 tok/s）", true, None::<&str>)?;
-            let code = MenuItem::with_id(app, "code", "寫代碼：Qwen3.8 Coder 無審查（釘住約 8.5 GiB，約 1.5 tok/s）", true, None::<&str>)?;
+            let code = MenuItem::with_id(app, "code", "寫代碼：Qwen3.8 Coder 無審查（釘住約 11.8 GiB，256k，約 3 tok/s）", true, None::<&str>)?;
             menu.append(&Submenu::with_items(app, "模式", true, &[&fast, &half, &light, &code])?)?;
             Ok(menu)
         })
