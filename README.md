@@ -46,6 +46,8 @@ gh release download app -p '*.tar.gz' && tar -xzf Qwen4-app-without-models.tar.g
 M="$HOME/Library/Application Support/Qwen4/models"; mkdir -p "$M"
 cp -c models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf models/Swift-Qwen4-35B-A3B-IQ2_XXS-00001-of-00002.gguf models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file "$M/"
 cp -Rc models/coder "$M/"
+# 「寫代碼（快）」模式（21.65 GiB）：
+mkdir -p "$M/coder4" && curl -L -o "$M/coder4/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ2_S.gguf" https://huggingface.co/mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/resolve/main/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ2_S.gguf
 codesign --force -s - Qwen4.app && open Qwen4.app
 ```
 
