@@ -181,3 +181,4 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
   - 瓶頸：生成時 SSD 382 MB/s、13,064 IO/s、每次 29 KB。-lv 4 顯示 CPU_REPACK 8,775 MiB：repack 把 8.6 GiB 專家搬進匿名 CPU 記憶體，在 12 GiB 下被 swap，CPU 算的時候小塊換回來。只有 3.47 GiB 專家走 GPU 快取。
   - --no-repack：23.42 GiB 專家全走 GPU 快取＋direct I/O，生成 1.6→3.2 tok/s（5 GiB 快取，但釘住 12.78 GiB 超標），IO 變 159 KB。7 GiB 快取 3.44（14.8 GiB）。
   - 壓回 12 GiB：256k context（36/48 層是 SSM 無 KV），q4 KV。prompt 3,090 tokens：-ub 256 30.5 tok/s（11.63 GiB）、-ub 1024 62.1（3.5 GiB 快取，11.80）、-ub 2048 77.3（12.31 超標）。生成 2.5–3.0。採用 -ub 1024、3.5 GiB 快取。
+- 模型搬出 App：~/Library/Application Support/Qwen4/models（APFS 複本），start.sh 先找 $R/models、沒有就用那裡。簽名從約 1 小時（codesign 每次雜湊 70 GB）變 25 秒，App 1.3 GB。刪掉載不進來的 mtp-q2_0.gguf。

@@ -42,9 +42,10 @@ release `app` 有 `Qwen4-app-without-models.tar.gz`：引擎、Python＋basalt�
 
 ```sh
 gh release download app -p '*.tar.gz' && tar -xzf Qwen4-app-without-models.tar.gz
-mkdir -p Qwen4.app/Contents/Resources/models
-cp -c models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf models/Swift-Qwen4-35B-A3B-IQ2_XXS-00001-of-00002.gguf models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file Qwen4.app/Contents/Resources/models/
-cp -Rc models/coder Qwen4.app/Contents/Resources/models/
+# 模型放在 App 外面（App 只找這裡），簽名才不用掃 70 GB
+M="$HOME/Library/Application Support/Qwen4/models"; mkdir -p "$M"
+cp -c models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf models/Swift-Qwen4-35B-A3B-IQ2_XXS-00001-of-00002.gguf models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file "$M/"
+cp -Rc models/coder "$M/"
 codesign --force -s - Qwen4.app && open Qwen4.app
 ```
 

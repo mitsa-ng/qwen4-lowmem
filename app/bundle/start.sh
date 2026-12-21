@@ -34,8 +34,11 @@ for port in 8091 8092 8093; do
   curl -s -m 2 -o /dev/null "http://127.0.0.1:$port/" && { echo "port $port is still in use by another program; quit it and reopen Qwen4"; exit 1; }
 done
 mkdir -p "$L"
-nohup "$R/engine/llama-server" -m "$R/models/${MODEL:-Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf}" \
-  --ple "$R/models/${PLE:-Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file}" --host 127.0.0.1 --port 8091 \
+# the weights (about 70 GB) live outside the app, so that signing the app does not hash them; an app that still
+# carries its own models/ uses those
+D="$R/models"; [ -d "$D" ] || D="$S/models"
+nohup "$R/engine/llama-server" -m "$D/${MODEL:-Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf}" \
+  --ple "$D/${PLE:-Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file}" --host 127.0.0.1 --port 8091 \
   -c "$CTX" -np 1 ${LLAMA_FLAGS:---cache-ram 2048} > "$L/llama.log" 2>&1 &
 echo $! > "$L/llama.pid"
 i=0

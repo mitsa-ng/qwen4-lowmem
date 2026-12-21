@@ -13,7 +13,7 @@ DSH=$(dirname "$(dirname "$(realpath "$(command -v dsh)")")")
 # `tauri build`, whose bundler would copy the 26 GiB of weights instead of cloning them.
 (cd app/tauri && cargo build --release)
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$R"/{models,engine,tok,bili,node/bin,seed/dsh-home/profiles,seed/xdg/config}
+mkdir -p "$APP/Contents/MacOS" "$R"/{engine,tok,bili,node/bin,seed/dsh-home/profiles,seed/xdg/config}
 cp app/tauri/target/release/qwen4 "$APP/Contents/MacOS/"
 cp app/tauri/icons/icon.icns "$R/"
 cat > "$APP/Contents/Info.plist" <<'EOF'
@@ -33,9 +33,13 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 </dict></plist>
 EOF
 
-cp -c models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf models/Swift-Qwen4-35B-A3B-IQ2_XXS-00001-of-00002.gguf models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file "$R/models/"
-mkdir -p "$R/models/coder"
-cp -c models/coder/*.gguf "$R/models/coder/"
+# the weights go next to the app's state, not into it (start.sh looks there): signing would hash all 70 GB
+M="$HOME/Library/Application Support/Qwen4/models"
+mkdir -p "$M/coder"
+for f in Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf Swift-Qwen4-35B-A3B-IQ2_XXS-00001-of-00002.gguf Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file; do
+  [ -e "$M/$f" ] || cp -c "models/$f" "$M/"
+done
+for f in models/coder/*.gguf; do [ -e "$M/coder/${f##*/}" ] || cp -c "$f" "$M/coder/"; done
 cp -Rc tok/tokenizer "$R/tok/"
 cp app/bundle/* "$R/"
 
