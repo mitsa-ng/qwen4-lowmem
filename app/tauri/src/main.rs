@@ -16,7 +16,7 @@ fn state() -> PathBuf {
     PathBuf::from(std::env::var("HOME").expect("HOME")).join("Library/Application Support/Qwen4")
 }
 
-// "fast" (default), "half", "light" or "code"; start.sh reads it
+// "fast" (default), "half", "light", "code" or "coder4"; start.sh reads it
 fn mode_file() -> PathBuf {
     state().join("mode")
 }
@@ -28,7 +28,7 @@ fn dsh_url() -> String {
 
 fn boot(win: WebviewWindow) {
     let mode = std::fs::read_to_string(mode_file()).unwrap_or_default();
-    let _ = win.set_title(match mode.trim() { "light" => "Qwen4（省記憶體）", "half" => "Qwen4（12 GiB）", "code" => "Qwen4（寫代碼）", _ => "Qwen4（最快）" });
+    let _ = win.set_title(match mode.trim() { "light" => "Qwen4（省記憶體）", "half" => "Qwen4（12 GiB）", "code" => "Qwen4（寫代碼 Qwen3.8）", "coder4" => "Qwen4（寫代碼 快）", _ => "Qwen4（最快）" });
     thread::spawn(move || {
         // start.sh stops a running stack first, then returns once llama.cpp, basalt and dsh web answer, or prints why it gave up
         match Command::new(res().join("start.sh")).output() {
@@ -74,7 +74,7 @@ const BAR: &str = r#"(() => {
   const sel = document.createElement('select');
   sel.title = '模式';
   sel.style.cssText = 'font:inherit;color:inherit;background:#2a2a30;border:1px solid #555;border-radius:6px;padding:2px 4px';
-  [['fast', '最快 · 釘住約 16 GiB'], ['half', '12 GiB · 約 22 tok/s'], ['light', '省記憶體 · 約 6 GiB'], ['code', '寫代碼 · Qwen3.8 Coder 無審查 · 256k · 約 3 tok/s']]
+  [['fast', '最快 · 釘住約 16 GiB'], ['half', '12 GiB · 約 22 tok/s'], ['light', '省記憶體 · 約 6 GiB'], ['coder4', '寫代碼（快）· Qwen4 Coder 無審查 · 96k · 約 20 tok/s'], ['code', '寫代碼 · Qwen3.8 Coder 無審查 · 256k · 約 3 tok/s']]
     .forEach(([v, t]) => sel.add(new Option(t, v, false, v === cur)));
   const apply = btn('套用（會重啟模型）', '#', true);
   apply.style.display = 'none';
@@ -101,7 +101,8 @@ fn main() {
             let half = MenuItem::with_id(app, "half", "12 GiB：2-bit 全放 GPU（釘住約 11.7 GiB，約 21 tok/s）", true, None::<&str>)?;
             let light = MenuItem::with_id(app, "light", "省記憶體：2 GiB 專家快取（約 5.6 GiB，約 5 tok/s）", true, None::<&str>)?;
             let code = MenuItem::with_id(app, "code", "寫代碼：Qwen3.8 Coder 無審查（釘住約 11.8 GiB，256k，約 3 tok/s）", true, None::<&str>)?;
-            menu.append(&Submenu::with_items(app, "模式", true, &[&fast, &half, &light, &code])?)?;
+            let coder4 = MenuItem::with_id(app, "coder4", "寫代碼（快）：Qwen4 Coder 無審查（釘住約 11.7 GiB，96k，約 20 tok/s）", true, None::<&str>)?;
+            menu.append(&Submenu::with_items(app, "模式", true, &[&fast, &half, &light, &coder4, &code])?)?;
             Ok(menu)
         })
         .on_menu_event(|app, event| {
@@ -111,7 +112,7 @@ fn main() {
                 let _ = win.navigate(Url::parse(PAGE).unwrap());
             } else if id == "agent" {
                 let _ = win.navigate(Url::parse(&dsh_url()).unwrap());
-            } else if id == "fast" || id == "half" || id == "light" || id == "code" {
+            } else if matches!(id, "fast" | "half" | "light" | "code" | "coder4") {
                 switch_mode(win, id);
             }
         })
@@ -125,7 +126,7 @@ fn main() {
                     let id = url.path().trim_start_matches('/').to_string();
                     // act after this navigation is cancelled, not inside its decision
                     thread::spawn(move || match (kind.as_str(), id.as_str()) {
-                        ("mode", "fast" | "half" | "light" | "code") => switch_mode(win, &id),
+                        ("mode", "fast" | "half" | "light" | "code" | "coder4") => switch_mode(win, &id),
                         ("page", "chat") => { let _ = win.navigate(Url::parse(PAGE).unwrap()); }
                         ("page", "agent") => { let _ = win.navigate(Url::parse(&dsh_url()).unwrap()); }
                         _ => {}
@@ -137,7 +138,7 @@ fn main() {
         .on_page_load(|webview, payload| {
             if payload.event() == PageLoadEvent::Finished && (payload.url().as_str().starts_with(DSH) || payload.url().as_str().starts_with(PAGE)) {
                 let mode = std::fs::read_to_string(mode_file()).unwrap_or_default();
-                let mode = match mode.trim() { m @ ("half" | "light" | "code") => m, _ => "fast" };
+                let mode = match mode.trim() { m @ ("half" | "light" | "code" | "coder4") => m, _ => "fast" };
                 let _ = webview.eval(&BAR.replace("__MODE__", mode));
             }
             // the token URL sets dsh's SameSite=Strict cookie, but the redirect that follows started from this app's own

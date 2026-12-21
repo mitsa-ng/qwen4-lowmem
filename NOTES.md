@@ -182,3 +182,6 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
   - --no-repack：23.42 GiB 專家全走 GPU 快取＋direct I/O，生成 1.6→3.2 tok/s（5 GiB 快取，但釘住 12.78 GiB 超標），IO 變 159 KB。7 GiB 快取 3.44（14.8 GiB）。
   - 壓回 12 GiB：256k context（36/48 層是 SSM 無 KV），q4 KV。prompt 3,090 tokens：-ub 256 30.5 tok/s（11.63 GiB）、-ub 1024 62.1（3.5 GiB 快取，11.80）、-ub 2048 77.3（12.31 超標）。生成 2.5–3.0。採用 -ub 1024、3.5 GiB 快取。
 - 模型搬出 App：~/Library/Application Support/Qwen4/models（APFS 複本），start.sh 先找 $R/models、沒有就用那裡。簽名從約 1 小時（codesign 每次雜湊 70 GB）變 25 秒，App 1.3 GB。刪掉載不進來的 mtp-q2_0.gguf。
+- 寫代碼（快）模式：master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated（mradermacher i1-IQ2_S，21.65 GiB，n-gram 表在檔內、延遲讀取不釘住）。README 自報 HumanEval 92.7%、JBB-100 0 拒答。
+  - 128k、-ub 512：生成 22.0–22.7 tok/s（安靜時）、prompt 214，釘住 12.11 GiB（超標）。-ub 256：12.03，19 tok/s。96k、-ub 512：11.73 GiB。背景有 ChatGPT/Codex/WindowServer 時 96k 與 128k 都是 18–20 tok/s。採用 96k。
+  - 品質：merge_intervals 4/4 測試通過（5 秒）；port scanner 不拒答（15 秒），但 finally 底下縮排錯，程式跑不起來（2-bit 的小錯）。經 basalt 正常。

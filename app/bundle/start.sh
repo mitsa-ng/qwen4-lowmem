@@ -24,6 +24,12 @@ elif [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = code ]; then
   MODEL=coder/Qwen3.8-Flash-Next-Orca-Abliterated-Coder-IQ1_M-00001-of-00002.gguf
   PLE=coder/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf CTX=${CTX:-262144}
   LLAMA_FLAGS='-ngl 99 -cmoe --no-repack --moe-cache-mib 3584 -ub 1024 -b 1024 -ctk q4_0 -ctv q4_0 --cache-ram 0'
+elif [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = coder4 ]; then
+  # Qwen4-35B-A3B Coder, abliterated (master-is-six, mradermacher i1-IQ2_S): the same 3B-active model as the 12 GiB
+  # mode; its n-gram table is inside the file and is read lazily, not pinned. 96k: 128k pinned 12.11 GiB, 96k 11.73.
+  # 18-22 tok/s, prompt 175-214 tok/s (NOTES.md)
+  MODEL=coder4/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ2_S.gguf PLE=none CTX=${CTX:-98304}
+  LLAMA_FLAGS='-ngl 99 -ub 512 -b 512 -ctk q4_0 -ctv q4_0 --cache-ram 0'
 fi
 # dsh and billion-context plan their compression against the context window: give them this mode's
 CTX=${CTX:-65536}
@@ -37,8 +43,10 @@ mkdir -p "$L"
 # the weights (about 70 GB) live outside the app, so that signing the app does not hash them; an app that still
 # carries its own models/ uses those
 D="$R/models"; [ -d "$D" ] || D="$S/models"
+# the n-gram table: a separate file, or none when the model file carries its own
+if [ "$PLE" = none ]; then set --; else set -- --ple "$D/${PLE:-Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file}"; fi
 nohup "$R/engine/llama-server" -m "$D/${MODEL:-Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf}" \
-  --ple "$D/${PLE:-Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file}" --host 127.0.0.1 --port 8091 \
+  "$@" --host 127.0.0.1 --port 8091 \
   -c "$CTX" -np 1 ${LLAMA_FLAGS:---cache-ram 2048} > "$L/llama.log" 2>&1 &
 echo $! > "$L/llama.pid"
 i=0
