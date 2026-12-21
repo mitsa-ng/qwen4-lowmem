@@ -30,6 +30,10 @@ shasum -a 256 -c SHA256SUMS.parts      # 檢查兩個合併後的檔案
 rm *.part-*
 # 「12 GiB」模式用的 2-bit 檔（11.06 GiB，不在 release 裡）：
 curl -LO https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF/resolve/main/IQ2_XXS/Swift-Qwen4-35B-A3B-IQ2_XXS-00001-of-00002.gguf
+# 「寫代碼」模式的無審查 Qwen3.8-Flash-Next Coder（兩個檔共 58.7 GB）：
+mkdir -p coder && B=https://huggingface.co/Abiray/Qwen3.8-Flash-Next-Orca-Abliterated-GSQ-RCO-Coder-GGUF/resolve/main/IQ1_M
+curl -L -o coder/Qwen3.8-Flash-Next-Orca-Abliterated-Coder-IQ1_M-00001-of-00002.gguf $B/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf
+curl -L -o coder/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf $B/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf
 ```
 
 ## App
@@ -40,6 +44,7 @@ release `app` 有 `Qwen4-app-without-models.tar.gz`：引擎、Python＋basalt�
 gh release download app -p '*.tar.gz' && tar -xzf Qwen4-app-without-models.tar.gz
 mkdir -p Qwen4.app/Contents/Resources/models
 cp -c models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf models/Swift-Qwen4-35B-A3B-IQ2_XXS-00001-of-00002.gguf models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file Qwen4.app/Contents/Resources/models/
+cp -Rc models/coder Qwen4.app/Contents/Resources/models/
 codesign --force -s - Qwen4.app && open Qwen4.app
 ```
 
