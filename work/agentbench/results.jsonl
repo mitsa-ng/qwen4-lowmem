@@ -1,0 +1,11 @@
+{"task": "minutes", "name": "文書：會議紀錄", "pass": true, "seconds": 140, "detail": "段落 3/3，表格裡負責人＋期限 4/4，預算 65 萬 有"}
+{"task": "excel", "name": "辦公：Excel 報表", "pass": false, "seconds": 207, "detail": "工作表 ['明細', '�總']"}
+{"task": "word", "name": "辦公：Word 報告", "pass": false, "seconds": 278, "detail": "標題 沒有，總額數字 0/4，Word 表格 有"}
+{"task": "pdf", "name": "文書：PDF 備忘錄", "pass": false, "seconds": 1800, "detail": "timeout 30 min"}
+{"task": "web", "name": "瀏覽器：讀網頁", "pass": true, "seconds": 1523, "detail": "屬名 Pelecanus 對，現存 8 種 對：屬名（學名）：Pelecanus\n現存物種數：8 種"}
+{"task": "contacts", "name": "資料：通訊錄清理", "pass": false, "seconds": 725, "detail": "5 列（應 4），電話格式 錯，email 小寫 對，電話集合 錯"}
+{"rerun": "after the split-UTF-8 fix and the Office skill section"}
+{"task": "excel", "name": "辦公：Excel 報表", "pass": true, "seconds": 207, "detail": "各區總額 4/4，=SUM 公式 有，明細 12 列"}
+{"task": "word", "name": "辦公：Word 報告", "pass": false, "seconds": 1800, "detail": "timeout 30 min"}
+{"task": "pdf", "name": "文書：PDF 備忘錄", "pass": true, "seconds": 491, "detail": "1 頁，可擷取的中文人名 4/4"}
+{"task": "contacts", "name": "資料：通訊錄清理", "pass": false, "seconds": 203, "detail": "4 列（應 4），電話格式 錯，email 小寫 對，電話集合 錯"}
