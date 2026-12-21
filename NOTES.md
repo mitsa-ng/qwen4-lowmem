@@ -163,3 +163,10 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - perplexity（ladder/ppl.sh，同一段 3,072 tokens）：IQ3_S 2.881、GSQ-RCO-IQ2_S 2.946（+2.2%）、IQ2_XXS 3.026（+5.0%）。官方 KLD：IQ2_XXS 0.353、IQ3_S 0.096。
 - 壓到 12 GiB：IQ2_XXS -c 65536 -ub 1024 釘住 11.7 GiB、21.0–22.2 tok/s；IQ2_S -ub 1024 12.5，-c 32768 12.2–12.4，都超過。一半模式改為 IQ2_XXS 全 GPU，選單叫「12 GiB」。
 - App 內 dsh 實測：「2 的 100 次方各位數字和」冷讀 11,288 tokens 213 tok/s，生成 21.7–21.9 tok/s，整輪 1 分 5 秒，答 115。
+
+## 第九輪（12-21）billion-context 大文件、12 GiB 硬上限
+- 測試：work/bigdoc/big.md，113,742 tokens（billion-context 與 llama.cpp 文件拼成），在 8%/50%/93% 埋三句話，dsh.sh headless 逐段讀完再回答。
+- 第 1 次（64k）：bili 摺疊 1 次（省 16k），之後模型一次讀 4 段到 54.8k，加 max_tokens 16384 超過 65,536，basalt 回 400，dsh 結束。bili 的自動摺疊每個 session 只有一次，之後靠模型自己呼叫 compress。
+- 第 2 次（加 basalt --fit-max-tokens）：摺疊 3 次，讀到第 504 行時一步從 29.7k 跳到 75.4k，prompt 本身超過視窗，400。
+- 12 GiB 模式改 128k context：q8 KV 釘住 12.87 GiB（超過），q4 KV 12.12，q4 KV 加 -ub 512 11.82 GiB，速度不變（22 tok/s、prompt 224）。vmmap：引擎常駐共 11.6 GiB（權重 10.4、Metal shared 0.97、malloc 0.16）。q4 KV 的 perplexity 3.026→3.069（+1.4%）。--cache-ram 0（主機記憶體也算在上限內）。start.sh 依模式把 context 寫進 dsh 的 contextWindow 與 bili 的 context。
+- 第 3 次（128k）：成功，18 分鐘，三題全對。prompt 19.7k→81k→89.7k，摺疊一次省 64k→21.7k，讀完 37k。

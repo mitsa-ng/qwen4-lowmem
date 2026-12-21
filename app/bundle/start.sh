@@ -11,10 +11,15 @@ if [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = light ]; then
   export LLAMA_MOE_CACHE_DIRECT_IO=1
   LLAMA_FLAGS='-ngl 99 -cmoe --moe-cache-mib 2048 -ctk q8_0 -ctv q8_0 --cache-ram 2048'
 elif [ -z "$LLAMA_FLAGS" ] && [ "$(cat "$S/mode" 2>/dev/null)" = half ]; then
-  # the 2-bit file all on the GPU: 11.7 GiB pinned, 21-22 tok/s, perplexity +5% against the 3-bit file (NOTES.md)
-  MODEL=Swift-Qwen4-35B-A3B-IQ2_XXS-00001-of-00002.gguf
-  LLAMA_FLAGS='-ngl 99 -ub 1024 -b 1024 -ctk q8_0 -ctv q8_0 --cache-ram 2048'
+  # the 2-bit file all on the GPU, 128k context in a 4-bit KV cache, no host prompt cache: 11.8 GiB pinned (the hard
+  # limit is 12), 22 tok/s; perplexity +5% for 2-bit weights, +1.4% more for the 4-bit KV (NOTES.md)
+  MODEL=Swift-Qwen4-35B-A3B-IQ2_XXS-00001-of-00002.gguf CTX=${CTX:-131072}
+  LLAMA_FLAGS='-ngl 99 -ub 512 -b 512 -ctk q4_0 -ctv q4_0 --cache-ram 0'
 fi
+# dsh and billion-context plan their compression against the context window: give them this mode's
+CTX=${CTX:-65536}
+sed -i '' -E "s/contextWindow: [0-9]+/contextWindow: $CTX/" "$S"/dsh-home/profiles/*/cordis.patch.yml 2>/dev/null
+sed -i '' -E "s/\"context\": [0-9]+/\"context\": $CTX/" "$S/xdg/config/billion-context/billion-context.json" 2>/dev/null
 "$R/stop.sh" >/dev/null 2>&1
 for port in 8091 8092 8093; do
   curl -s -m 2 -o /dev/null "http://127.0.0.1:$port/" && { echo "port $port is still in use by another program; quit it and reopen Qwen4"; exit 1; }
@@ -22,7 +27,7 @@ done
 mkdir -p "$L"
 nohup "$R/engine/llama-server" -m "$R/models/${MODEL:-Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S.gguf}" \
   --ple "$R/models/Swift-Qwen4-35B-A3B-engram-IQ4_NL.gguf_file" --host 127.0.0.1 --port 8091 \
-  -c "${CTX:-65536}" -np 1 ${LLAMA_FLAGS:---cache-ram 2048} > "$L/llama.log" 2>&1 &
+  -c "$CTX" -np 1 ${LLAMA_FLAGS:---cache-ram 2048} > "$L/llama.log" 2>&1 &
 echo $! > "$L/llama.pid"
 i=0
 until curl -sf http://127.0.0.1:8091/health >/dev/null 2>&1; do
@@ -32,9 +37,11 @@ until curl -sf http://127.0.0.1:8091/health >/dev/null 2>&1; do
 done
 # sampling defaults are the model card's; a request's own fields win
 cd "$R/basalt" || exit 1
+# --fit-max-tokens: a prompt near the window gets a shorter max_tokens instead of a 400, so billion-context's
+# emergency compress nudge reaches the model (a 400 there ended a 113k-token test, NOTES.md)
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$R/site-packages" nohup "$R/python/bin/python3.13" -m serve.server \
   --llama-url http://127.0.0.1:8091 --tokenizer "$R/tok/tokenizer" --alias swift-qwen4 --port 8092 \
-  --temperature 1.0 --top-p 0.95 --top-k 20 > "$L/basalt.log" 2>&1 &
+  --temperature 1.0 --top-p 0.95 --top-k 20 --fit-max-tokens > "$L/basalt.log" 2>&1 &
 echo $! > "$L/basalt.pid"
 i=0
 until curl -sf http://127.0.0.1:8092/health >/dev/null 2>&1; do
