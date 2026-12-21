@@ -193,3 +193,4 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - 修正後重跑：Excel ✅ 207 秒；PDF ✅ 491 秒（之前 30 分鐘超時）；Word 檔正確（手動跑檢查：標題、4/4 數字、表格），但模型寫完後連續呼叫 billion-context 的 acp_status 88 次，30 分鐘超時（只有 headless 經 bili 才有這個工具）；通訊錄 ❌：去重對了（4 列），電話沒加破折號（0912345678）。總計 6 題：4 過、Word 內容過但沒結束、通訊錄格式錯。
 - 停止重複呼叫：dsh 的 repeat-tool-reminder 只在第 3/5/8 次提醒，不會停。補丁 patches/dsh-repeat-tool-stop.patch：同工具同參數連續 12 次呼叫 exec.agent.cancel() 結束這一輪（agent 是 ReactLoopAgent，有 cancel）。單元測試 patches/dsh-repeat-tool-stop.test.mjs（11 次不停、12 次停一次、換別的呼叫重算）。build.sh 複製 dsh 後套用。
 - skill 加一句：答之前再讀一次需求，對照每個格式（例如 0912-345-678）。
+- 第三次重跑（迴圈防護＋格式提醒）：Word 260 秒就結束（沒有迴圈），內容全對（標題、4/4、表格，模型自己建 .venv 裝 python-docx），但檔名寫成簡體「报告.docx」；通訊錄這次連去重都沒做（6 列）。同一題三次三種錯：剩下的是 2-bit 模型每次不同的隨機錯，不是固定 bug。

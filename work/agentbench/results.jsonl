@@ -9,3 +9,6 @@
 {"task": "word", "name": "辦公：Word 報告", "pass": false, "seconds": 1800, "detail": "timeout 30 min"}
 {"task": "pdf", "name": "文書：PDF 備忘錄", "pass": true, "seconds": 491, "detail": "1 頁，可擷取的中文人名 4/4"}
 {"task": "contacts", "name": "資料：通訊錄清理", "pass": false, "seconds": 203, "detail": "4 列（應 4），電話格式 錯，email 小寫 對，電話集合 錯"}
+{"rerun": "after the loop guard (12 identical calls end the turn) and the format re-check line"}
+{"task": "word", "name": "辦公：Word 報告", "pass": false, "seconds": 260, "detail": "標題 沒有，總額數字 0/4，Word 表格 沒有"}
+{"task": "contacts", "name": "資料：通訊錄清理", "pass": false, "seconds": 216, "detail": "6 列（應 4），電話格式 錯，email 小寫 對，電話集合 錯"}
