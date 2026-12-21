@@ -1,0 +1,21 @@
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -2330,6 +2330,7 @@
+ * @param ctx - plugin context; listeners are scoped to it and disposed with it.
+ * @param config - validated {@link Config}; `thresholds` is re-checked fail-loud here.
+ */
++const STOP_AFTER = 12;
+ function apply(ctx, config) {
+ 	const thresholds = validateThresholds(config.thresholds);
+ 	const thresholdSet = new Set(thresholds);
+@@ -2383,6 +2384,10 @@
+ 	ctx.on("tools/post-execute", async (exec, result, next) => {
+ 		const reminder = observe(exec, result);
+ 		const downstream = await next();
++		// qwen4-lowmem: the reminders are advisory, and a 2-bit local model ignored them for 88 identical calls;
++		// a run this long ends the turn instead (the work done so far stays)
++		const run = exec.agent && exec.parent === void 0 ? chains.get(exec.agent) : void 0;
++		if (run && run.count >= STOP_AFTER && typeof exec.agent.cancel === "function") exec.agent.cancel(new Error(`stopped: ${exec.name} was called ${run.count} times in a row with the same arguments`));
+ 		if (!reminder) return downstream;
+ 		return {
+ 			...downstream,

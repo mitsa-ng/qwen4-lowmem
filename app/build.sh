@@ -71,6 +71,8 @@ if [ ! -f "app/cache/$NODE/bin/node" ]; then
 fi
 cp -c "app/cache/$NODE/bin/node" "$R/node/bin/"
 cp -Rc "$DSH" "$R/dsh"
+# stop a turn after 12 identical tool calls: the plugin only reminds, and a 2-bit model looped 88 times (NOTES.md)
+patch -s -d "$R/dsh/node_modules/@deepseek-ai/dsh-repeat-tool-reminder" -p1 < patches/dsh-repeat-tool-stop.patch
 
 # billion-context: the package stays in the app; the dsh profile and the plugin's config are seeded into
 # Application Support by dsh.sh, which also makes the three links that register the plugin

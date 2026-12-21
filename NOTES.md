@@ -191,3 +191,5 @@ start.sh 現在吃 MODEL、NGRAM 環境變數（NGRAM= 空字串給 split GGUF�
 - 「彙」= token 95816（e5 bd）＋247（99）。直接打 llama-server 5/5 正確，經 basalt 3/3 變「�」。原因在 llama-server：串流時半個字元的 token 不送 chunk，下一個 chunk 的 tokens 只放自己的 token，95816 遺失，basalt 解 [247] 得 U+FFFD。修 tools/server/server-context.cpp：return_tokens 時送出上次以來全部 token（llama.cpp 553d2f8，patches/llama.cpp-0001-…）。伺服器程式在 libllama-server-impl.dylib，不在 llama-server 執行檔。修後經 basalt 0/3 壞、工具呼叫「彙總表」正確。
 - qwen4-toolbox 加「2a. Word, Excel and PDF files」：Word 用 pandoc、Excel 用 openpyxl、中文 PDF 用 reportlab MSung-Light，寫完必讀回檢查。
 - 修正後重跑：Excel ✅ 207 秒；PDF ✅ 491 秒（之前 30 分鐘超時）；Word 檔正確（手動跑檢查：標題、4/4 數字、表格），但模型寫完後連續呼叫 billion-context 的 acp_status 88 次，30 分鐘超時（只有 headless 經 bili 才有這個工具）；通訊錄 ❌：去重對了（4 列），電話沒加破折號（0912345678）。總計 6 題：4 過、Word 內容過但沒結束、通訊錄格式錯。
+- 停止重複呼叫：dsh 的 repeat-tool-reminder 只在第 3/5/8 次提醒，不會停。補丁 patches/dsh-repeat-tool-stop.patch：同工具同參數連續 12 次呼叫 exec.agent.cancel() 結束這一輪（agent 是 ReactLoopAgent，有 cancel）。單元測試 patches/dsh-repeat-tool-stop.test.mjs（11 次不停、12 次停一次、換別的呼叫重算）。build.sh 複製 dsh 後套用。
+- skill 加一句：答之前再讀一次需求，對照每個格式（例如 0912-345-678）。

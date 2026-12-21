@@ -33,6 +33,7 @@ Never write Office XML or PDF bytes by hand: the file will not open. Use these, 
 
 After writing any file, run its check and read the output. If a name or text shows `�`, a character came out broken:
 write that string again (for example with a `\u` escape, 彙 is `\u5f59`) and check again.
+Then read the request once more and compare the output with every format it asks for (for example a phone number written `0912-345-678`, column names, a file name): fix what differs before you answer.
 
 # 2. Find answers on the internet
 
